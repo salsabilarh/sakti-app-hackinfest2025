@@ -62,6 +62,7 @@ import { useAuth } from '@/contexts/AuthContext.jsx';
 import api from '@/lib/api';
 import { ROLES, WRITE_ROLES, PAGINATION } from '@/lib/constants';
 import ResponsiveSelect from '@/components/ui/ResponsiveSelect.jsx';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Helper Functions (tidak ada yang signifikan di file ini)
@@ -128,7 +129,7 @@ function MarketingKit() {
     } catch (err) {
       toast({
         title: 'Gagal memuat marketing kit',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -202,7 +203,7 @@ function MarketingKit() {
     } catch (err) {
       toast({
         title: 'Gagal menghapus',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {

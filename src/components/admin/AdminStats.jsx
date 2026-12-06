@@ -38,6 +38,7 @@ import { Users, Clock, Repeat, KeyRound, Activity, Download } from 'lucide-react
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
 import api from '@/lib/api';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Helper: Konfigurasi item statistik
@@ -108,7 +109,7 @@ function AdminStats() {
         console.error('[AdminStats] Error fetching stats:', error);
         toast({
           title: 'Gagal memuat statistik',
-          description: error.response?.data?.message || 'Terjadi kesalahan saat memuat data dashboard.',
+          description: getErrorMessage(error, 'Terjadi kesalahan saat memuat data dashboard.'),
           variant: 'destructive',
         });
       } finally {

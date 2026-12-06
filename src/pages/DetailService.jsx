@@ -34,7 +34,7 @@
  *   - sectors: array of { id, name, code }
  *   - sub_sectors: array of { id, name, code, sector_id }
  *   - revenues: array of { id, customer_name, revenue, unit: { name } }
- *   - marketing_kits: array of { id, name, file_type, file_path }
+ *   - marketing_kits: array of { id, name, file_type, created_at }
  *
  * ============================================================
  * PANDUAN MAINTENANCE
@@ -63,6 +63,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.j
 import DownloadFormModal from '@/components/DownloadFormModal.jsx';
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Helper Functions
@@ -297,7 +298,7 @@ export default function DetailService() {
       } catch (err) {
         if (!cancelled) {
           const status = err.response?.status;
-          setError(status === 404 ? null : err.response?.data?.error || 'Gagal memuat detail layanan.');
+          setError(status === 404 ? null : getErrorMessage(err, 'Gagal memuat detail layanan.'));
         }
       } finally {
         if (!cancelled) setLoading(false);

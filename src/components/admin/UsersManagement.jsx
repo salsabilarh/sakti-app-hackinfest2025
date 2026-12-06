@@ -80,6 +80,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Constants & Helper Functions
@@ -233,7 +234,7 @@ function UsersManagement() {
       console.error('[UsersManagement] Fetch users error:', err);
       toast({
         title: 'Gagal memuat data pengguna',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -264,7 +265,7 @@ function UsersManagement() {
       console.error('[UsersManagement] Fetch units error:', err);
       toast({
         title: 'Gagal memuat data unit kerja',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -361,7 +362,7 @@ function UsersManagement() {
     } catch (err) {
       toast({
         title: 'Gagal memperbarui',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -423,7 +424,7 @@ function UsersManagement() {
     } catch (err) {
       toast({
         title: 'Gagal menambahkan pengguna',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -449,7 +450,7 @@ function UsersManagement() {
     } catch (err) {
       toast({
         title: 'Gagal menghapus',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     }
@@ -474,7 +475,7 @@ function UsersManagement() {
       console.error('[UsersManagement] Get temp password error:', err);
       toast({
         title: 'Gagal mengambil password sementara',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
       setShowTempModal(false);

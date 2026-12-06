@@ -50,6 +50,7 @@ import {
 import { useToast } from '@/components/ui/use-toast';
 import api from '@/lib/api';
 import { PAGINATION } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Helper Functions
@@ -153,7 +154,7 @@ function WaitingUsers() {
       console.error('[WaitingUsers] Fetch error:', err);
       toast({
         title: 'Gagal Memuat Data',
-        description: err.response?.data?.error || 'Tidak dapat mengambil data dari server.',
+        description: getErrorMessage(err, 'Tidak dapat mengambil data dari server.'),
         variant: 'destructive',
       });
     } finally {
@@ -193,7 +194,7 @@ function WaitingUsers() {
       toast({
         title: 'Gagal Memproses',
         description:
-          err.response?.data?.error || `Terjadi kesalahan saat memproses ${user.full_name}.`,
+          getErrorMessage(err, `Terjadi kesalahan saat memproses ${user.full_name}.`),
         variant: 'destructive',
       });
     } finally {

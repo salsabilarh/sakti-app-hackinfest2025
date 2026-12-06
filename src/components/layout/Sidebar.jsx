@@ -15,8 +15,7 @@
  * STRUKTUR NAVIGASI BERDASARKAN ROLE
  * ============================================================
  * ADMIN       : Dashboard, Daftar Layanan, Marketing Kit, Admin Panel
- * MANAJEMEN   : Dashboard, Daftar Layanan, Marketing Kit
- * PDO         : Dashboard, Daftar Layanan, Marketing Kit
+ * MANAGEMENT  : Dashboard, Daftar Layanan, Marketing Kit
  * VIEWER      : Dashboard, Daftar Layanan
  *
  * ============================================================
@@ -35,7 +34,7 @@ import { motion } from 'framer-motion';
 import { LayoutDashboard, Briefcase, FolderDown, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { ROLES } from '@/constants/roles';
+import { ROLES } from '@/lib/constants';
 
 // ============================================================
 // Konfigurasi Navigasi Berdasarkan Role
@@ -47,8 +46,7 @@ import { ROLES } from '@/constants/roles';
  */
 const navConfig = {
   [ROLES.ADMIN]: ['Dashboard', 'Daftar Layanan', 'Marketing Kit', 'Admin Panel'],
-  [ROLES.MANAJEMEN]: ['Dashboard', 'Daftar Layanan', 'Marketing Kit'],
-  [ROLES.PDO]: ['Dashboard', 'Daftar Layanan', 'Marketing Kit'],
+  [ROLES.MANAGEMENT]: ['Dashboard', 'Daftar Layanan', 'Marketing Kit'],
   [ROLES.VIEWER]: ['Dashboard', 'Daftar Layanan'],
 };
 

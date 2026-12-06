@@ -48,6 +48,7 @@ import { useToast } from '@/components/ui/use-toast.js';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 import api from '@/lib/api';
 import { HTTP } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Konstanta
@@ -134,10 +135,7 @@ function DownloadFormModal({ file, onClose }) {
     } catch (err) {
       const status = err.response?.status;
       const message = ERROR_MESSAGES[status]
-        || err.response?.data?.error
-        || err.response?.data?.message
-        || err.message
-        || 'Gagal memproses permintaan download.';
+        || getErrorMessage(err, 'Gagal memproses permintaan download.');
 
       setError(message);
       toast({

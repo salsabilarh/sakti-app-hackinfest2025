@@ -55,6 +55,7 @@ import {
   Building2, User2, CheckCircle2, AlertCircle,
 } from 'lucide-react';
 import api from '@/lib/api';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Helper Functions
@@ -157,7 +158,7 @@ function EditProfilePage() {
     } catch (err) {
       toast({
         title: 'Gagal memperbarui profil',
-        description: err?.response?.data?.message || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -214,7 +215,7 @@ function EditProfilePage() {
     } catch (error) {
       toast({
         title: 'Gagal Mengubah Password',
-        description: error.response?.data?.message || 'Silakan coba lagi.',
+        description: getErrorMessage(error, 'Silakan coba lagi.'),
         variant: 'destructive',
       });
     } finally {
@@ -259,7 +260,7 @@ function EditProfilePage() {
         console.error('Error fetching units:', error);
         toast({
           title: 'Gagal memuat daftar unit',
-          description: error.response?.data?.message || error.message,
+          description: getErrorMessage(error),
           variant: 'destructive',
         });
         setUnits([]);
@@ -308,7 +309,7 @@ function EditProfilePage() {
     } catch (error) {
       toast({
         title: 'Gagal Mengirim Permintaan',
-        description: error.response?.data?.message || 'Silakan coba lagi.',
+        description: getErrorMessage(error, 'Silakan coba lagi.'),
         variant: 'destructive',
       });
     } finally {

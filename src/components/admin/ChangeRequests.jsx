@@ -56,6 +56,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import api from '@/lib/api';
 import { PAGINATION } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Helper Functions
@@ -214,7 +215,7 @@ const ChangeRequestPage = () => {
         console.error('[ChangeRequestPage] Fetch error:', error);
         toast({
           title: 'Gagal memuat data',
-          description: error.response?.data?.message || 'Terjadi kesalahan.',
+          description: getErrorMessage(error, 'Terjadi kesalahan.'),
           variant: 'destructive',
         });
       } finally {
@@ -249,7 +250,7 @@ const ChangeRequestPage = () => {
     } catch (error) {
       toast({
         title: 'Gagal memproses permintaan',
-        description: error.response?.data?.message || 'Terjadi kesalahan.',
+        description: getErrorMessage(error, 'Terjadi kesalahan.'),
         variant: 'destructive',
       });
     } finally {

@@ -68,6 +68,7 @@ import {
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
 import api from '@/lib/api';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Konstanta
@@ -175,7 +176,7 @@ function EditFormModal({ open, onOpenChange, file, services = [], onUpdateSucces
     } catch (error) {
       toast({
         title: 'Gagal memperbarui',
-        description: error.response?.data?.error || error.message,
+        description: getErrorMessage(error),
         variant: 'destructive',
       });
     } finally {

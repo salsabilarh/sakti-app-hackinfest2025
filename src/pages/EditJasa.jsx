@@ -66,6 +66,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import api from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { ROLES } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Helper Functions
@@ -361,7 +362,7 @@ export default function EditService() {
       toast({
         variant: 'destructive',
         title: 'Gagal',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
       });
     } finally {
       setSaving(false);

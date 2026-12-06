@@ -5,7 +5,8 @@
  * Menangani:
  * - Base URL dari environment variable
  * - Auto-attach access token ke setiap request
- * - Auto-refresh token saat menerima 401 (kecuali endpoint refresh itu sendiri)
+ * - Auto-refresh token saat menerima 401 (kecuali endpoint publik: login, register, forgot-password, refresh)
+ * - Satu proses refresh dipakai bersama oleh request yang gagal bersamaan
  * - Guard terhadap infinite loop refresh
  * - Force logout jika refresh gagal atau refresh token tidak tersedia
  *
@@ -44,7 +45,7 @@
  */
 
 import axios from 'axios';
-import { TOKEN_KEYS } from './constants';
+import { API_BASE, TOKEN_KEYS } from './constants';
 
 // ============================================================
 // Konfigurasi Instance Axios
@@ -57,7 +58,7 @@ const REQUEST_TIMEOUT_MS = 15000;
  * Instance axios yang telah dikonfigurasi dengan base URL dan timeout.
  */
 const api = axios.create({
-  baseURL: `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api`,
+  baseURL: `${API_BASE}/api`,
   timeout: REQUEST_TIMEOUT_MS,
 });
 
@@ -89,55 +90,58 @@ api.interceptors.request.use(
  * Melakukan auto-refresh token satu kali, lalu retry request asli.
  * Jika refresh gagal, force logout.
  */
+/** Endpoint publik: 401 di sini berarti kredensial salah, bukan token kedaluwarsa */
+const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/refresh'];
+
+/**
+ * Satu proses refresh dipakai bersama. Jika beberapa request gagal 401 pada
+ * saat yang sama (misal dashboard memuat 5 endpoint), hanya ada satu panggilan
+ * /auth/refresh dan semua request menunggu hasilnya.
+ * @type {Promise<string>|null}
+ */
+let refreshPromise = null;
+
+function requestNewAccessToken() {
+  if (!refreshPromise) {
+    const refreshToken = localStorage.getItem(TOKEN_KEYS.REFRESH);
+    refreshPromise = (refreshToken
+      ? axios.post(`${API_BASE}/api/auth/refresh`, { refresh_token: refreshToken })
+          .then((res) => {
+            localStorage.setItem(TOKEN_KEYS.ACCESS, res.data.access_token);
+            return res.data.access_token;
+          })
+      : Promise.reject(new Error('Refresh token tidak tersedia'))
+    ).finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+/**
+ * Saat 401 pada endpoint terproteksi: tukar refresh token dengan access token
+ * baru, lalu ulangi request satu kali. Jika refresh gagal, sesi diakhiri.
+ */
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-
-    // ========== Kondisi untuk mencoba refresh ==========
-    // 1. Status error adalah 401 (Unauthorized)
-    // 2. Request belum pernah di-retry (tanda _retry)
-    // 3. Bukan request ke endpoint /auth/refresh (cegah infinite loop)
     const isUnauthorized = error.response?.status === 401;
-    const isNotRetried = !originalRequest._retry;
-    const isNotRefreshEndpoint = !originalRequest.url?.includes('/auth/refresh');
+    const isPublicAuthRequest = PUBLIC_AUTH_PATHS.some((path) => originalRequest?.url?.includes(path));
 
-    if (isUnauthorized && isNotRetried && isNotRefreshEndpoint) {
-      originalRequest._retry = true; // Tandai sudah pernah di-retry
-
-      try {
-        const refreshToken = localStorage.getItem(TOKEN_KEYS.REFRESH);
-        if (!refreshToken) {
-          // Tidak ada refresh token → tidak bisa refresh → force logout
-          forceLogout();
-          return Promise.reject(error);
-        }
-
-        // Gunakan axios biasa (bukan instance api) agar tidak memicu interceptor ini lagi
-        const refreshResponse = await axios.post(
-          `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/auth/refresh`,
-          { refresh_token: refreshToken }
-        );
-
-        const { access_token } = refreshResponse.data;
-
-        // Simpan token baru
-        localStorage.setItem(TOKEN_KEYS.ACCESS, access_token);
-
-        // Update header Authorization di request asli dengan token baru
-        originalRequest.headers.Authorization = `Bearer ${access_token}`;
-
-        // Retry request asli
-        return api(originalRequest);
-      } catch (refreshError) {
-        // Refresh gagal (token invalid, expired, atau server error)
-        forceLogout();
-        return Promise.reject(refreshError);
-      }
+    if (!isUnauthorized || isPublicAuthRequest || originalRequest._retry) {
+      return Promise.reject(error);
     }
 
-    // Jika tidak memenuhi kondisi refresh, lempar error asli
-    return Promise.reject(error);
+    originalRequest._retry = true;
+    try {
+      const accessToken = await requestNewAccessToken();
+      originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+      return api(originalRequest);
+    } catch {
+      forceLogout();
+      return Promise.reject(error);
+    }
   }
 );
 

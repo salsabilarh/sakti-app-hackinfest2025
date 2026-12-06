@@ -23,7 +23,7 @@
  * Response:
  * {
  *   success: true,
- *   data: [ { id, name, file_path, ... } ]
+ *   data: [ { id, name, file_type, ... } ]  (URL file tidak pernah dikirim ke client)
  * }
  *
  * ============================================================
@@ -67,6 +67,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
 import api from '@/lib/api';
 import { UPLOAD, PAGINATION } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Konstanta (dengan fallback jika constants tidak terdefinisi)
@@ -301,7 +302,7 @@ function UploadFile({ onUploadSuccess, onClose }) {
       console.error('[UploadFile] Upload error:', err);
       toast({
         title: 'Upload Gagal',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -512,15 +513,9 @@ function UploadFile({ onUploadSuccess, onClose }) {
               </p>
               <ul className="space-y-1">
                 {uploadedFiles.map((file) => (
-                  <li key={file.id} className="text-sm">
-                    <a
-                      href={file.file_path}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-700 underline"
-                    >
-                      {file.name}
-                    </a>
+                  <li key={file.id} className="text-sm text-green-800">
+                    {/* File hanya bisa diunduh lewat menu Marketing Kit agar tercatat di log */}
+                    {file.name}
                   </li>
                 ))}
               </ul>

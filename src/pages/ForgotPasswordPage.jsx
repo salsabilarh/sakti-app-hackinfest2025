@@ -52,6 +52,7 @@ import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
 import api from '@/lib/api';
 import { RATE_LIMIT_MESSAGES, HTTP } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Helper Functions
@@ -104,12 +105,13 @@ function ForgotPasswordPage() {
       const response = await api.post('/auth/forgot-password', {
         email: email.trim().toLowerCase(),
       });
-      const isAlreadyPending = response?.data?.already_pending === true;
+      // Backend menandai permintaan yang masih antre dengan `sudah_ada: true`
+      const isAlreadyPending = response?.data?.sudah_ada === true;
 
       toast({
         title: isAlreadyPending ? 'Permintaan Sedang Diproses' : 'Permintaan Terkirim',
         description:
-          response?.data?.message ||
+          response?.data?.pesan ||
           (isAlreadyPending
             ? 'Permintaan Anda masih dalam antrean admin. Mohon bersabar.'
             : 'Admin akan mengirimkan password baru ke email Anda.'),
@@ -119,13 +121,9 @@ function ForgotPasswordPage() {
       redirectRef.current = setTimeout(() => navigate('/login'), 2500);
     } catch (err) {
       const status = err.response?.status;
-      let message = 'Terjadi kesalahan. Silakan coba beberapa saat lagi.';
-
-      if (status === HTTP.TOO_MANY_REQUESTS) {
-        message = RATE_LIMIT_MESSAGES.FORGOT_PASSWORD;
-      } else if (err.response?.data?.error) {
-        message = err.response.data.error;
-      }
+      const message = status === HTTP.TOO_MANY_REQUESTS
+        ? RATE_LIMIT_MESSAGES.FORGOT_PASSWORD
+        : getErrorMessage(err, 'Terjadi kesalahan. Silakan coba beberapa saat lagi.');
 
       toast({
         title: 'Gagal Mengirim Permintaan',

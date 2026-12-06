@@ -2,13 +2,13 @@
  * pages/RegistrationPage.jsx
  *
  * Halaman pendaftaran akun baru untuk pengguna SAKTI Platform.
- * Pengguna dapat memilih role dan unit kerja (jika bukan admin).
+ * Pengguna memilih role (management atau viewer) dan unit kerja.
  *
  * ============================================================
  * FITUR UTAMA
  * ============================================================
  * - Form registrasi dengan validasi client-side (password kuat, konfirmasi, field wajib)
- * - Pemilihan role (admin, management, viewer) → unit kerja hanya ditampilkan untuk role non-admin
+ * - Pemilihan role management atau viewer. Akun admin hanya dibuat oleh admin lain lewat Admin Panel
  * - Fetch daftar unit kerja dari API /units
  * - Submit data ke endpoint /api/auth/register
  * - Integrasi Botpress chatbot (via useBotpressLoader)
@@ -20,7 +20,7 @@
  * POST /api/auth/register
  *   Request body: {
  *     email, password, confirm_password, full_name,
- *     unit_kerja_id (optional jika role == admin),
+ *     unit_kerja_id (wajib),
  *     role
  *   }
  *   Response: { success: true, pesan: string, data: ... }
@@ -37,9 +37,9 @@
  * ============================================================
  * PANDUAN MAINTENANCE
  * ============================================================
- * - Gunakan validRoles dari konstanta, jangan hardcode di handler
+ * - Gunakan REGISTRABLE_ROLES, jangan hardcode role di handler
  * - Pastikan field name sesuai dengan yang diharapkan backend (snake_case)
- * - Jika diperlukan role baru, tambahkan di validRoles dan sesuaikan aturan unit kerja
+ * - Role baru untuk registrasi publik: tambahkan di REGISTRABLE_ROLES di sini dan di backend
  * - Unit kerja fetch menggunakan api instance, response dinormalisasi support berbagai struktur
  */
 
@@ -60,14 +60,16 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import api from '@/lib/api';
+import { ROLES } from '@/lib/constants';
 import useBotpressLoader from '../hooks/useBotpressLoader';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Konstanta & Helper Functions
 // ============================================================
 
-/** Role yang valid sesuai backend (jangan tambah tanpa sinkronisasi) */
-const VALID_ROLES = ['admin', 'management', 'viewer'];
+/** Role yang boleh dipilih saat registrasi publik (sinkron dengan backend REGISTRABLE_ROLES) */
+const REGISTRABLE_ROLES = [ROLES.MANAGEMENT, ROLES.VIEWER];
 
 /**
  * Memeriksa kekuatan password dengan regex yang sama seperti backend.
@@ -138,7 +140,7 @@ function RegistrationPage() {
         console.error('Gagal memuat data unit kerja:', error);
         toast({
           title: 'Gagal memuat unit kerja',
-          description: error.response?.data?.error || error.message,
+          description: getErrorMessage(error),
           variant: 'destructive',
         });
       } finally {
@@ -147,16 +149,6 @@ function RegistrationPage() {
     };
     fetchWorkUnits();
   }, [toast]);
-
-  // ============================================================
-  // Effect: Reset unit kerja jika role berubah menjadi admin
-  // ============================================================
-  // Admin tidak memiliki unit kerja, sehingga field harus kosong dan tidak wajib.
-  useEffect(() => {
-    if (formData.role === 'admin') {
-      setFormData((prev) => ({ ...prev, workUnit: '' }));
-    }
-  }, [formData.role]);
 
   // ============================================================
   // Handler: Perubahan input teks biasa
@@ -192,7 +184,7 @@ function RegistrationPage() {
     }
 
     // Validasi role
-    if (!VALID_ROLES.includes(formData.role)) {
+    if (!REGISTRABLE_ROLES.includes(formData.role)) {
       toast({
         title: 'Role tidak valid',
         description: 'Silakan pilih peran yang valid.',
@@ -202,12 +194,11 @@ function RegistrationPage() {
       return;
     }
 
-    // Jika role bukan admin, unit kerja wajib diisi
-    const shouldShowUnitKerja = formData.role && !['admin'].includes(formData.role);
-    if (shouldShowUnitKerja && !formData.workUnit) {
+    // Unit kerja wajib untuk semua pendaftar
+    if (!formData.workUnit) {
       toast({
         title: 'Unit kerja wajib diisi',
-        description: 'Silakan pilih unit kerja untuk role yang dipilih.',
+        description: 'Silakan pilih unit kerja Anda.',
         variant: 'destructive',
       });
       setLoading(false);
@@ -223,25 +214,22 @@ function RegistrationPage() {
         unit_kerja_id: formData.workUnit,
         role: formData.role,
       };
-      await api.post('/auth/register', payload);
+      const res = await api.post('/auth/register', payload);
       toast({
         title: 'Pendaftaran berhasil!',
-        description: 'Akun Anda telah dibuat. Silakan login.',
+        description: res.data?.pesan || 'Silakan tunggu verifikasi admin sebelum login.',
       });
       navigate('/login');
     } catch (error) {
       toast({
         title: 'Gagal mendaftar',
-        description: error.response?.data?.error || error.message,
+        description: getErrorMessage(error),
         variant: 'destructive',
       });
     } finally {
       setLoading(false);
     }
   };
-
-  // Apakah field unit kerja perlu ditampilkan?
-  const shouldShowUnitKerja = formData.role && !['admin'].includes(formData.role);
 
   // ============================================================
   // Render
@@ -362,16 +350,14 @@ function RegistrationPage() {
                     <SelectValue placeholder="Pilih peran" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="admin">Admin</SelectItem>
-                    <SelectItem value="management">Management</SelectItem>
-                    <SelectItem value="viewer">Viewer</SelectItem>
-                    {/* Role 'pdo' dihapus karena tidak ada di backend */}
+                    <SelectItem value={ROLES.MANAGEMENT}>Management</SelectItem>
+                    <SelectItem value={ROLES.VIEWER}>Viewer</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
-              {/* Unit Kerja (hanya untuk role non-admin) */}
-              {shouldShowUnitKerja && (
+              {/* Unit Kerja */}
+              {formData.role && (
                 <div>
                   <Label htmlFor="workUnit">Unit Kerja</Label>
                   <Select

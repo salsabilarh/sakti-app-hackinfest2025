@@ -58,6 +58,7 @@ import { Search } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import api from '@/lib/api';
 import { PAGINATION } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Konstanta
@@ -155,7 +156,7 @@ const DownloadLogs = () => {
       console.error('[DownloadLogs] Error fetching logs:', err);
       toast({
         title: 'Gagal memuat log download',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {

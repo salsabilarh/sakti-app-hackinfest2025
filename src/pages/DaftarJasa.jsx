@@ -71,6 +71,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/contexts/AuthContext.jsx';
 import api from '@/lib/api';
 import { ROLES, PAGINATION } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Helper Functions
@@ -177,7 +178,7 @@ function DaftarJasa() {
       } catch (err) {
         toast({
           title: 'Gagal memuat opsi filter',
-          description: err.response?.data?.error || err.message,
+          description: getErrorMessage(err),
           variant: 'destructive',
         });
       }
@@ -209,7 +210,7 @@ function DaftarJasa() {
       console.error('[DaftarJasa] fetchServices error:', error);
       toast({
         title: 'Gagal memuat layanan',
-        description: error.response?.data?.error || error.message,
+        description: getErrorMessage(error),
         variant: 'destructive',
       });
     } finally {
@@ -277,7 +278,7 @@ function DaftarJasa() {
     } catch (err) {
       toast({
         title: 'Gagal menghapus layanan',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -321,7 +322,7 @@ function DaftarJasa() {
     } catch (err) {
       toast({
         title: 'Gagal tambah pendapatan',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {

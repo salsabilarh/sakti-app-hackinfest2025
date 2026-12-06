@@ -81,6 +81,7 @@ import {
 } from 'lucide-react';
 
 import api from '@/lib/api';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Helper Functions
@@ -322,7 +323,7 @@ export default function TambahJasa() {
       toast({
         variant: 'destructive',
         title: 'Gagal',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
       });
     } finally {
       setLoading(false);

@@ -78,6 +78,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import api from '@/lib/api';
 import { PAGINATION } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/errors';
 
 // ============================================================
 // Helper Functions
@@ -163,7 +164,7 @@ const PasswordResetRequests = () => {
       console.error('[PasswordResetRequests] Fetch error:', err);
       toast({
         title: 'Gagal memuat permintaan reset password',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -200,7 +201,7 @@ const PasswordResetRequests = () => {
     } catch (err) {
       toast({
         title: 'Gagal mereset password',
-        description: err.response?.data?.error || err.message,
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {

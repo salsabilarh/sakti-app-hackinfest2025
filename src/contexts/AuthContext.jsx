@@ -1,234 +1,128 @@
 /**
  * contexts/AuthContext.jsx
  *
- * Context provider untuk autentikasi dan manajemen sesi pengguna.
- * Mengelola state login, logout, profile, dan token (access + refresh).
+ * Context provider untuk autentikasi dan sesi pengguna.
  *
- * ============================================================
- * ALUR AUTENTIKASI DUAL-TOKEN
- * ============================================================
- * 1. Login sukses:
- *    - Server mengembalikan { access_token, refresh_token }
- *    - Keduanya disimpan di localStorage
- * 2. Setiap request API:
- *    - Interceptor menambahkan `Authorization: Bearer <access_token>`
- * 3. Jika access_token expired (res 401):
- *    - Harus di-refresh via endpoint /api/auth/refresh (belum diimplementasikan di context ini)
- * 4. Logout:
- *    - Kirim refresh_token ke DELETE /api/auth/logout untuk revoke di server
- *    - Hapus token dari localStorage
- *    - Reset state context
+ * Semua request lewat instance `api` (src/lib/api.js) yang sudah punya:
+ *   - request interceptor  : menambahkan header Authorization dari localStorage
+ *   - response interceptor : saat 401, menukar refresh_token dengan access_token
+ *                            baru lalu mengulang request yang gagal
  *
- * ============================================================
- * PERBAIKAN YANG TELAH DITERAPKAN
- * ============================================================
- * [C1] Backend mengembalikan `access_token` bukan `token`
- * [C2] Profile data ada di `res.data.data` bukan `res.data.user`
- * [C6] Simpan refresh_token di localStorage
- * [M1] Logout mengirim `refresh_token` di body (bukan header)
+ * Dengan begitu, saat aplikasi dibuka ulang dengan access token kedaluwarsa,
+ * pemanggilan profil di awal ikut di-refresh otomatis. User baru ter-logout
+ * jika refresh token juga sudah tidak berlaku (default 7 hari).
  *
- * ============================================================
- * PENGGUNAAN
- * ============================================================
- * const { user, login, logout, isAuthenticated } = useAuth();
- * login(email, password) → { success, error }
- * logout() → void
- *
- * ============================================================
- * PANDUAN MAINTENANCE
- * ============================================================
- * - Gunakan `useAuth` hook untuk mengakses context, jangan langsung useContext.
- * - Jika ada perubahan struktur response API, sesuaikan di `login` dan `getProfile`.
- * - Untuk menambahkan auto-refresh token, buat interceptor response 401.
+ * Penggunaan:
+ *   const { user, isAuthenticated, login, logout, updateUser } = useAuth();
+ *   const { success, error } = await login(email, password);
  */
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import axios from 'axios';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import api from '@/lib/api';
+import { TOKEN_KEYS } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/errors';
 
-// ============================================================
-// Konstanta Role (sinkron dengan backend)
-// ============================================================
-export const ROLES = {
-  ADMIN: 'admin',
-  MANAJEMEN: 'management',
-  PDO: 'pdo',
-  VIEWER: 'viewer',
-};
-
-// ============================================================
-// Helper: Membuat instance axios dengan baseURL dan interceptor
-// ============================================================
-const createApiInstance = () => {
-  const instance = axios.create({
-    baseURL: `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api`,
-  });
-
-  // Interceptor request: attach access token ke setiap request
-  instance.interceptors.request.use((config) => {
-    const token = localStorage.getItem('sakti_token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  });
-
-  return instance;
-};
-
-// ============================================================
-// Auth Context
-// ============================================================
 const AuthContext = createContext(null);
 
 /**
- * Hook untuk mengakses AuthContext.
- * @throws {Error} Jika digunakan di luar AuthProvider
- * @returns {Object} Nilai context (user, login, logout, dll)
+ * Hook akses context autentikasi.
+ * @returns {{ user: object|null, isAuthenticated: boolean, loading: boolean,
+ *            login: Function, logout: Function, updateUser: Function }}
  */
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error('useAuth harus dipanggil di dalam AuthProvider');
   }
   return context;
 }
 
-// ============================================================
-// Provider Component
-// ============================================================
+function clearStoredTokens() {
+  localStorage.removeItem(TOKEN_KEYS.ACCESS);
+  localStorage.removeItem(TOKEN_KEYS.REFRESH);
+}
+
 export function AuthProvider({ children }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState(null);
-  const [authToken, setAuthToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Instance axios yang sudah dikonfigurasi
-  const api = createApiInstance();
-
-  // ============================================================
-  // Effect: Inisialisasi token dan profil saat mount
-  // ============================================================
-  useEffect(() => {
-    const token = localStorage.getItem('sakti_token');
-    if (token) {
-      setAuthToken(token);
-      // Ambil profil user, lalu matikan loading
-      getProfile().finally(() => setLoading(false));
-    } else {
-      setLoading(false);
+  /**
+   * Mengambil profil dari server. Jika gagal (termasuk refresh token tidak
+   * berlaku), sesi lokal dibersihkan.
+   * @returns {Promise<boolean>} true jika profil berhasil dimuat
+   */
+  const loadProfile = useCallback(async () => {
+    try {
+      const res = await api.get('/auth/profile');
+      setUser(res.data.data);
+      return true;
+    } catch {
+      clearStoredTokens();
+      setUser(null);
+      return false;
     }
   }, []);
 
-  // ============================================================
-  // Fungsi: Login
-  // ============================================================
-  /**
-   * Melakukan login dengan email dan password.
-   * @param {string} email
-   * @param {string} password
-   * @returns {Promise<{success: boolean, error?: string}>}
-   */
-  const login = async (email, password) => {
+  // Inisialisasi sesi saat aplikasi pertama kali dimuat
+  useEffect(() => {
+    const hasSession = Boolean(
+      localStorage.getItem(TOKEN_KEYS.ACCESS) || localStorage.getItem(TOKEN_KEYS.REFRESH)
+    );
+    if (!hasSession) {
+      setLoading(false);
+      return;
+    }
+    loadProfile().finally(() => setLoading(false));
+  }, [loadProfile]);
+
+  const login = useCallback(async (email, password) => {
     try {
       const res = await api.post('/auth/login', { email, password });
-      // [C1] Response mengandung access_token, bukan token
-      const { access_token, refresh_token } = res.data;
+      const { access_token: accessToken, refresh_token: refreshToken } = res.data;
 
-      // Simpan token di localStorage
-      localStorage.setItem('sakti_token', access_token);
-      localStorage.setItem('sakti_refresh_token', refresh_token); // [C6]
-      setAuthToken(access_token);
+      localStorage.setItem(TOKEN_KEYS.ACCESS, accessToken);
+      localStorage.setItem(TOKEN_KEYS.REFRESH, refreshToken);
 
-      // Ambil profil user setelah login sukses
-      await getProfile();
-      setIsAuthenticated(true);
-      return { success: true };
+      const loaded = await loadProfile();
+      return loaded
+        ? { success: true }
+        : { success: false, error: 'Login berhasil, tetapi profil gagal dimuat. Silakan coba lagi.' };
     } catch (err) {
-      return {
-        success: false,
-        error: err.response?.data?.pesan || 'Login gagal',
-      };
+      return { success: false, error: getErrorMessage(err, 'Login gagal. Periksa email dan password.') };
     }
-  };
+  }, [loadProfile]);
 
-  // ============================================================
-  // Fungsi: Ambil profil user
-  // ============================================================
-  /**
-   * Mengambil data profil dari endpoint /auth/profile.
-   * Menyimpan user di state, atau menghapus token jika gagal.
-   */
-  const getProfile = async () => {
+  const logout = useCallback(async () => {
+    const refreshToken = localStorage.getItem(TOKEN_KEYS.REFRESH);
     try {
-      const res = await api.get('/auth/profile');
-      // [C2] Data profil ada di res.data.data
-      setUser(res.data.data);
-      setIsAuthenticated(true);
-    } catch (err) {
-      // Jika token tidak valid, hapus semua sesi lokal
-      localStorage.removeItem('sakti_token');
-      localStorage.removeItem('sakti_refresh_token');
-      setIsAuthenticated(false);
-      setUser(null);
-      setAuthToken(null);
-    }
-  };
-
-  // ============================================================
-  // Fungsi: Logout
-  // ============================================================
-  /**
-   * Melakukan logout: revoke refresh token di server dan hapus token lokal.
-   * Selalu sukses secara lokal meskipun server error (best effort).
-   */
-  const logout = async () => {
-    try {
-      const refreshToken = localStorage.getItem('sakti_refresh_token');
       if (refreshToken) {
-        // [M1] Kirim refresh_token di body (bukan header)
         await api.delete('/auth/logout', { data: { refresh_token: refreshToken } });
       }
-    } catch (error) {
-      // Tetap lanjutkan logout lokal meskipun server error
-      console.warn('[AuthContext] Logout server error:', error.message);
+    } catch {
+      // Logout lokal tetap dijalankan walaupun server gagal merespons
     } finally {
-      localStorage.removeItem('sakti_token');
-      localStorage.removeItem('sakti_refresh_token');
-      setIsAuthenticated(false);
+      clearStoredTokens();
       setUser(null);
-      setAuthToken(null);
     }
-  };
+  }, []);
 
-  // ============================================================
-  // Fungsi: Update user secara lokal (misal setelah edit profil)
-  // ============================================================
-  /**
-   * Memperbarui data user di state (tanpa request ke server).
-   * Berguna setelah melakukan update profil.
-   * @param {Object} updatedData - Data user baru (partial)
-   */
-  const updateUser = (updatedData) => {
-    setUser((prev) => ({ ...prev, ...updatedData }));
-  };
+  const updateUser = useCallback((updatedData) => {
+    setUser((prev) => (prev ? { ...prev, ...updatedData } : prev));
+  }, []);
 
-  // ============================================================
-  // Nilai context yang diekspos
-  // ============================================================
-  const value = {
-    isAuthenticated,
+  const value = useMemo(() => ({
     user,
-    authToken,
+    isAuthenticated: Boolean(user),
+    loading,
     login,
     logout,
     updateUser,
-    loading,
-    ROLES, // konstanta role
-  };
+  }), [user, loading, login, logout, updateUser]);
 
+  // Children baru dirender setelah sesi selesai dicek, agar halaman terproteksi
+  // tidak sempat tampil sebelum status login diketahui
   return (
     <AuthContext.Provider value={value}>
-      {/* Jangan render children sampai loading selesai */}
       {!loading && children}
     </AuthContext.Provider>
   );
