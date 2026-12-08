@@ -138,81 +138,54 @@ Dibangun oleh **Fullstack Developer Utama (pihak eksternal)** dari nol hingga pr
 
 ## 🏗️ Arsitektur Aplikasi
 
-### Struktur Direktori
+### Struktur Direktori (feature-based)
 
 ```
 sakti-app-hackinfest2025/
-│
-├── index.html                          # Entry HTML — mount point #root
-├── vite.config.js                      # Build config: alias @/, plugins, CSP headers
-├── tailwind.config.js                  # Design tokens, dark mode config
-├── postcss.config.js                   # PostCSS plugins
-│
-├── src/
-│   ├── main.jsx                        # ReactDOM.createRoot → render <App />
-│   ├── App.jsx                         # Root: AuthProvider, Router, Guards, BotpressInitializer
-│   ├── index.css                       # Global CSS: CSS variables, Tailwind directives
-│   │
-│   ├── lib/
-│   │   ├── api.js                      # Axios instance + response interceptor (auto-refresh JWT)
-│   │   ├── utils.js                    # cn() — class name merger (clsx + tailwind-merge)
-│   │   ├── youtube.js                  # YouTube URL parser / embed helper
-│   │   └── customSupabaseClient.js     # Supabase client (legacy / opsional)
-│   │
-│   ├── contexts/
-│   │   └── AuthContext.jsx             # Global auth state: user, token, login, logout, updateUser
-│   │
-│   ├── hooks/
-│   │   ├── use-auth.js                 # Re-export useAuth dari AuthContext (convenience hook)
-│   │   └── useBotpressLoader.js        # Custom hook: inject/destroy Botpress per route
-│   │
-│   ├── pages/                          # Route-level components (satu file per halaman)
-│   │   ├── LoginPage.jsx               # Form login + redirect ke halaman asal (location.state.from)
-│   │   ├── RegistrationPage.jsx        # Form pendaftaran akun baru
-│   │   ├── ForgotPasswordPage.jsx      # Request reset password ke admin
-│   │   ├── Dashboard.jsx               # Landing page post-login + SAKTI AI Assistant (Botpress)
-│   │   ├── DaftarJasa.jsx              # Katalog layanan: search, filter, sort, pagination, revenue modal
-│   │   ├── DetailService.jsx           # Detail layanan + marketing kit download
-│   │   ├── TambahJasa.jsx              # Form buat layanan baru + inline master data management
-│   │   ├── EditJasa.jsx                # Form edit layanan existing
-│   │   ├── MarketingKit.jsx            # Daftar file marketing + upload + download + delete
-│   │   ├── AdminPanel.jsx              # Tab-based admin dashboard (5 modul)
-│   │   └── EditProfilePage.jsx         # Ganti nama, password, dan unit kerja
-│   │
-│   ├── components/
-│   │   ├── DownloadFormModal.jsx       # Modal konfirmasi download (isi purpose, audit trail)
-│   │   ├── PortfolioDropdown.jsx       # Searchable dropdown untuk portfolio selection
-│   │   │
-│   │   ├── layout/
-│   │   │   ├── DashboardLayout.jsx     # Wrapper: Sidebar + Header + main content
-│   │   │   ├── Sidebar.jsx             # Role-adaptive navigation: navConfig per role
-│   │   │   └── Header.jsx              # Top bar: mobile menu toggle, user info
-│   │   │
-│   │   ├── admin/
-│   │   │   ├── AdminStats.jsx          # Dashboard statistik: 6 metric cards
-│   │   │   ├── UsersManagement.jsx     # CRUD user: create, edit, delete, view temp password
-│   │   │   ├── WaitingUsers.jsx        # Approval/rejection pendaftaran user baru
-│   │   │   ├── UnitChangeRequests.jsx  # Approval perubahan unit kerja user
-│   │   │   ├── PasswordResetRequests.jsx # Proses reset password untuk user
-│   │   │   ├── DownloadLogs.jsx        # Audit log semua aktivitas download marketing kit
-│   │   │   ├── UploadFile.jsx          # Upload marketing kit dengan service assignment
-│   │   │   ├── EditFormModal.jsx       # Modal edit metadata marketing kit
-│   │   │   └── mockData.js             # Fallback data untuk development
-│   │   │
-│   │   └── ui/                         # shadcn/ui komponen (dikustomisasi)
-│   │       ├── button.jsx, card.jsx, input.jsx, label.jsx
-│   │       ├── table.jsx, badge.jsx, skeleton.jsx
-│   │       ├── dialog.jsx, alert-dialog.jsx
-│   │       ├── select.jsx, popover.jsx, command.jsx, dropdown-menu.jsx
-│   │       ├── toast.jsx, toaster.jsx, use-toast.js, textarea.jsx
-│   │       └── ResponsiveSelect.jsx    # Select wrapper dengan fallback mobile-friendly
-│
-├── public/                             # Static assets
-│   └── sakti.png, simbol.png           # Brand logo
-│
-└── tools/
-    └── generate-llms.js                # Pre-build script untuk LLM context generation
+├── index.html                 # Entry HTML (lang="id"), mount point #root
+├── vite.config.js             # Alias @/ ke src, chunk react/ui terpisah
+├── vercel.json                # SPA rewrite + security headers (CSP, nosniff, referrer, permissions)
+├── .eslintrc.cjs              # Aturan lint (npm run lint wajib bersih)
+├── public/                    # Aset statis: sakti.png, simbol.png, llms.txt
+└── src/
+    ├── App.jsx                # Router + PrivatePage/GuestPage (guard akses per halaman)
+    ├── main.jsx               # Bootstrap React
+    ├── constants/index.js     # API_BASE, TOKEN_KEYS, ROLES, PAGINATION, UPLOAD, BOTPRESS
+    ├── store/AuthContext.jsx  # Sesi user: login, logout, loadProfile, updateUser
+    ├── services/              # SATU-SATUNYA lapisan yang memanggil backend
+    │   ├── apiClient.js       # Axios + auto refresh token (satu proses refresh bersama)
+    │   ├── authService.js     # /auth/*
+    │   ├── adminService.js    # /admin/* (pagination dinormalisasi)
+    │   ├── servicesService.js # /services/*
+    │   ├── marketingKitService.js
+    │   └── referenceService.js # units, portfolios, sectors
+    ├── utils/
+    │   ├── permissions.js     # canManageCatalog, canDeleteService, ... (cermin middleware backend)
+    │   ├── errors.js          # getErrorMessage(): pesan backend > network > fallback
+    │   ├── passwordUtils.js   # Regex & strength meter, sama dengan backend
+    │   ├── youtube.js         # URL YouTube -> embed youtube-nocookie (host & ID divalidasi)
+    │   └── stringUtils.js, cn.js
+    ├── components/
+    │   ├── layout/            # DashboardLayout, Sidebar, Header
+    │   ├── common/Pagination.jsx
+    │   └── ui/                # shadcn/ui (Radix)
+    └── features/
+        ├── auth/pages/        # Login, Registrasi, Lupa Password
+        ├── dashboard/         # Dashboard + hooks/useBotpressWebchat.js
+        ├── jasa/              # DaftarJasa, DetailService, TambahJasa, EditJasa
+        │   ├── components/    # ServiceForm (dipakai Tambah & Edit), MasterDataDialog
+        │   ├── hooks/         # useServiceFormOptions (data master + tambah cepat)
+        │   └── utils/         # serviceForm.js: mapping form <-> kontrak backend
+        ├── marketing-kit/     # MarketingKit, DownloadFormModal
+        ├── admin/             # AdminPanel + tab: user, pendaftaran, perubahan, reset, log, upload
+        └── profile/pages/     # Profil Saya (nama, password, pengajuan perubahan)
 ```
+
+Aturan arsitektur:
+
+1. Komponen tidak memanggil axios langsung. Semua request lewat `src/services/*`.
+2. Aturan akses UI hanya lewat `utils/permissions.js`, dan harus sama dengan middleware backend.
+3. Pesan error selalu lewat `getErrorMessage()`, sehingga pesan `pesan` dari backend tampil apa adanya.
 
 ### Application Flow
 
@@ -315,10 +288,11 @@ Seluruh state autentikasi dikelola dalam satu `AuthContext` yang di-provide di r
   → setIsAuthenticated(false), setUser(null)
 ```
 
-### Dua Axios Instance — Pembagian Tanggung Jawab
+### Satu Axios Instance
 
-| Instance | File | Interceptor | Digunakan untuk |
-|---|---|---|---|
+`src/services/apiClient.js` adalah satu-satunya instance. Request interceptor menempelkan access token. Response interceptor menangani 401 dengan satu proses refresh bersama (`refreshPromise`), lalu mengulang request satu kali. Endpoint publik (`/auth/login`, `/auth/register`, `/auth/forgot-password`, `/auth/refresh`) dikecualikan agar 401 di sana tampil sebagai pesan kredensial salah.
+
+---|---|---|---|
 | `api` (AuthContext) | `AuthContext.jsx` | Request: attach token | Semua call yang membutuhkan `getProfile`, `login`, `logout` |
 | `api` (default) | `lib/api.js` | Response: auto-refresh 401 | Semua API call dari halaman dan komponen |
 
@@ -680,9 +654,9 @@ Utility-first memungkinkan konsistensi desain tanpa perlu mendefinisikan class n
 
 State yang perlu dishare secara global hanya satu: auth state (user, token, isAuthenticated). Untuk scope ini, Context API lebih dari cukup dan tidak membutuhkan dependency tambahan. Redux over-engineered untuk use case ini; Zustand bisa jadi alternatif valid tapi tidak diperlukan.
 
-### Mengapa dua Axios instance?
+### Mengapa satu Axios instance dan lapisan services?
 
-`AuthContext.jsx` membutuhkan request interceptor untuk attach token ke setiap call. `lib/api.js` membutuhkan response interceptor untuk auto-refresh JWT. Memisahkan keduanya mencegah circular dependency: jika satu instance, response interceptor yang memanggil `/auth/refresh` akan kembali masuk ke interceptor yang sama, menciptakan infinite loop.
+Satu instance berarti satu tempat untuk token, refresh, timeout, dan base URL. Lapisan `services/` menyimpan kontrak endpoint backend (path, payload, bentuk respons) di satu tempat, sehingga perubahan API cukup diubah sekali dan komponen tetap fokus ke UI.
 
 ### Mengapa Framer Motion?
 

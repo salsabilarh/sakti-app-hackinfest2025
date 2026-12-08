@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/cn';
 import { Command as CommandPrimitive } from 'cmdk';
 import { Search } from 'lucide-react';
 import React from 'react';

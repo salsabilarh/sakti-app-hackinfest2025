@@ -1,11 +1,29 @@
 {
+  "rewrites": [
+    {
+      "source": "/((?!assets/).*)",
+      "destination": "/index.html"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://cdn.botpress.cloud 'unsafe-inline'; connect-src *; img-src * data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com;"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.botpress.cloud https://*.botpress.cloud https://*.bpcontent.cloud; connect-src *; img-src * data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.botpress.cloud; font-src 'self' data: https://fonts.gstatic.com https://*.botpress.cloud; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://*.botpress.cloud; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
         }
       ]
     }

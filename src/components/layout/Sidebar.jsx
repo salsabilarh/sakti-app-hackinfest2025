@@ -1,90 +1,50 @@
 /**
- * components/Sidebar.jsx
- *
- * Komponen sidebar navigasi aplikasi yang responsif untuk desktop dan mobile.
- * Menampilkan menu navigasi berdasarkan role user, dengan animasi active state.
- * Mendukung toggle untuk mobile (drawer).
- *
- * ============================================================
- * PROPS
- * ============================================================
- * @param {boolean} isMobileOpen - Status buka/tutup sidebar di mobile (controlled)
- * @param {function} onToggleMobile - Callback untuk toggle sidebar mobile
- *
- * ============================================================
- * STRUKTUR NAVIGASI BERDASARKAN ROLE
- * ============================================================
- * ADMIN       : Dashboard, Daftar Layanan, Marketing Kit, Admin Panel
- * MANAGEMENT  : Dashboard, Daftar Layanan, Marketing Kit
- * VIEWER      : Dashboard, Daftar Layanan
- *
- * ============================================================
- * PANDUAN MAINTENANCE
- * ============================================================
- * - Ubah `navConfig` jika ada perubahan role atau menu baru.
- * - Semua menu diambil dari `allNavigation`; filter berdasarkan role.
- * - Sidebar memiliki dua mode: desktop (fixed, visible) dan mobile (drawer).
- * - Menggunakan Framer Motion untuk animasi background active item.
- * - User card footer dapat diaktifkan/dinonaktifkan sesuai kebutuhan.
+ * @file components/layout/Sidebar.jsx
+ * @description Sidebar navigasi utama aplikasi SAKTI.
+ *   Menampilkan menu yang relevan berdasarkan role pengguna.
+ *   Mendukung mode mobile (slide-in overlay) dan desktop (fixed sidebar).
  */
 
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { LayoutDashboard, Briefcase, FolderDown, ShieldCheck } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { useAuth } from '@/contexts/AuthContext';
-import { ROLES } from '@/lib/constants';
+import { cn } from '@/utils/cn';
+import { useAuth } from '@/store/AuthContext';
+import { ROLES } from '@/constants';
 
-// ============================================================
-// Konfigurasi Navigasi Berdasarkan Role
-// ============================================================
-
+// ─── KONFIGURASI NAVIGASI ─────────────────────────────────────────────────────
 /**
- * Mapping role ke daftar nama menu yang dapat diakses.
- * Nama menu harus sesuai dengan `name` di `allNavigation`.
+ * Daftar lengkap item navigasi. Setiap item hanya ditampilkan jika nama-nya
+ * tercantum dalam `NAV_BY_ROLE` untuk role pengguna yang bersangkutan.
  */
-const navConfig = {
-  [ROLES.ADMIN]: ['Dashboard', 'Daftar Layanan', 'Marketing Kit', 'Admin Panel'],
-  [ROLES.MANAGEMENT]: ['Dashboard', 'Daftar Layanan', 'Marketing Kit'],
-  [ROLES.VIEWER]: ['Dashboard', 'Daftar Layanan'],
-};
-
-/**
- * Daftar semua item navigasi yang tersedia di aplikasi.
- * Setiap item memiliki:
- * - name: nama tampilan (harus match dengan navConfig)
- * - href: path URL
- * - icon: komponen ikon dari lucide-react
- */
-const allNavigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Daftar Layanan', href: '/daftar-jasa', icon: Briefcase },
-  { name: 'Marketing Kit', href: '/marketing-kit', icon: FolderDown },
-  { name: 'Admin Panel', href: '/admin', icon: ShieldCheck },
+const ALL_NAV_ITEMS = [
+  { name: 'Dashboard',      href: '/dashboard',     icon: LayoutDashboard },
+  { name: 'Daftar Layanan', href: '/daftar-jasa',   icon: Briefcase       },
+  { name: 'Marketing Kit',  href: '/marketing-kit', icon: FolderDown      },
+  { name: 'Admin Panel',    href: '/admin',          icon: ShieldCheck     },
 ];
 
-// ============================================================
-// Subkomponen: UserMiniCard (untuk footer sidebar)
-// ============================================================
-
 /**
- * Menampilkan kartu kecil informasi user di footer sidebar.
- * @param {Object} props
- * @param {Object} props.user - Data user dari AuthContext
- * @returns {JSX.Element|null}
+ * Item navigasi yang dapat diakses per role.
+ * Gunakan ROLES dari constants - jangan hardcode string role di sini.
  */
+const NAV_BY_ROLE = {
+  [ROLES.ADMIN]:      ['Dashboard', 'Daftar Layanan', 'Marketing Kit', 'Admin Panel'],
+  [ROLES.MANAGEMENT]: ['Dashboard', 'Daftar Layanan', 'Marketing Kit'],
+  [ROLES.VIEWER]:     ['Dashboard', 'Daftar Layanan'],
+};
+
+// ─── SUB-KOMPONEN ─────────────────────────────────────────────────────────────
+/** Kartu mini yang menampilkan identitas singkat pengguna di bagian bawah sidebar. */
 function UserMiniCard({ user }) {
   if (!user) return null;
 
-  // Ambil inisial dari nama (max 2 huruf)
   const initials = (user.full_name || '')
     .split(/\s+/)
     .slice(0, 2)
-    .map((s) => s[0]?.toUpperCase() || '')
+    .map((word) => word[0]?.toUpperCase() || '')
     .join('');
-
-  const roleLabel = user.role || 'user';
 
   return (
     <div className="m-3 p-3 rounded-2xl border border-gray-100 bg-gradient-to-b from-white to-gray-50">
@@ -99,150 +59,98 @@ function UserMiniCard({ user }) {
       </div>
       <div className="mt-2">
         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-blue-50 text-[#000476]">
-          {roleLabel}
+          {user.role || 'user'}
         </span>
       </div>
     </div>
   );
 }
 
-// ============================================================
-// Komponen Utama: Sidebar
-// ============================================================
-
-/**
- * Sidebar navigasi yang responsif.
- * @param {Object} props
- * @param {boolean} props.isMobileOpen - Status sidebar mobile (open/closed)
- * @param {function} props.onToggleMobile - Fungsi toggle untuk mobile drawer
- * @returns {JSX.Element}
- */
-function Sidebar({ isMobileOpen, onToggleMobile }) {
+/** Item navigasi tunggal dengan highlight aktif dan animasi. */
+function NavItem({ item, onClick }) {
   const location = useLocation();
+  const isActive =
+    location.pathname === item.href ||
+    location.pathname.startsWith(item.href + '/');
+
+  return (
+    <Link
+      to={item.href}
+      onClick={onClick}
+      className={cn(
+        'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all',
+        isActive
+          ? 'bg-[#000476] text-white shadow-sm'
+          : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+      )}
+    >
+      <item.icon
+        className={cn(
+          'h-5 w-5 flex-shrink-0 transition-colors',
+          isActive ? 'text-white' : 'text-gray-400 group-hover:text-gray-600'
+        )}
+        aria-hidden="true"
+      />
+      {item.name}
+    </Link>
+  );
+}
+
+// ─── KOMPONEN UTAMA ───────────────────────────────────────────────────────────
+function Sidebar({ isMobileOpen, onToggleMobile }) {
   const { user } = useAuth();
 
-  // Filter menu berdasarkan role user
-  const accessibleMenus = user?.role && navConfig[user.role] ? navConfig[user.role] : [];
-  const visibleNavigation = allNavigation.filter((item) =>
-    accessibleMenus.includes(item.name)
-  );
+  const allowedNames = (user?.role && NAV_BY_ROLE[user.role]) || [];
+  const visibleItems = ALL_NAV_ITEMS.filter((item) => allowedNames.includes(item.name));
 
-  // ============================================================
-  // Komponen Item Navigasi (dengan animasi active)
-  // ============================================================
-  const NavItem = ({ item }) => {
-    // Deteksi apakah item sedang aktif (exact match atau starts with)
-    const isActive =
-      location.pathname === item.href || location.pathname.startsWith(item.href + '/');
-
-    return (
-      <Link
-        key={item.name}
-        to={item.href}
-        onClick={() => {
-          if (onToggleMobile) onToggleMobile();
-        }}
-        className={cn(
-          'group relative flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors',
-          isActive
-            ? 'text-[#000476]'
-            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-        )}
-      >
-        {/* Active rail (garis vertikal di kiri) */}
-        <span
-          className={cn(
-            'absolute left-0 top-1/2 -translate-y-1/2 h-6 w-1 rounded-r-full bg-gradient-to-b from-indigo-500 to-sky-400 transition-opacity',
-            isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-60'
-          )}
-        />
-        {/* Icon container */}
-        <div
-          className={cn(
-            'relative z-10 grid place-items-center size-8 rounded-lg ring-1 ring-gray-100',
-            isActive
-              ? 'bg-indigo-50 text-[#000476]'
-              : 'bg-white text-gray-400 group-hover:text-gray-700'
-          )}
-        >
-          <item.icon className="w-4.5 h-4.5" />
-        </div>
-        {/* Label */}
-        <span className="relative z-10">{item.name}</span>
-
-        {/* Floating background untuk active item (Framer Motion) */}
-        {isActive && (
-          <motion.div
-            layoutId="sidebar-active-blob"
-            className="absolute inset-0 rounded-xl -z-10 bg-gradient-to-r from-indigo-50 to-white"
-            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-          />
-        )}
-      </Link>
-    );
-  };
-
-  // ============================================================
-  // Konten Sidebar (dipakai untuk desktop dan mobile)
-  // ============================================================
   const sidebarContent = (
-    <div className="w-64 h-full flex flex-col bg-white border-r border-gray-200">
-      {/* Brand / Logo */}
-      <div className="border-b border-gray-200">
-        <Link to="/dashboard" className="flex items-center justify-center h-20">
-          <img
-            src="/sakti.png"
-            alt="SAKTI Logo"
-            className="h-15 object-contain"
-          />
-        </Link>
+    <div className="flex h-full flex-col">
+      {/* Logo */}
+      <div className="flex items-center gap-3 px-4 py-5 border-b border-gray-100">
+        <img src="/simbol.png" alt="SAKTI Logo" className="h-8 w-8 object-contain" />
+        <span className="font-bold text-[#000476] text-lg tracking-tight">SAKTI</span>
       </div>
 
-      {/* Navigasi menu */}
-      <nav className="flex-1 p-3 overflow-y-auto bg-gradient-to-b from-white to-gray-50/60">
-        <div className="space-y-1">
-          {visibleNavigation.map((item) => (
-            <NavItem key={item.name} item={item} />
-          ))}
-        </div>
+      {/* Navigasi */}
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        {visibleItems.map((item) => (
+          <NavItem key={item.name} item={item} onClick={onToggleMobile} />
+        ))}
       </nav>
 
-      {/* Footer: versi aplikasi (UserMiniCard dikomentari karena tidak digunakan) */}
-      <div className="border-t border-gray-200 bg-white">
-        {/* <UserMiniCard user={user} /> */}
-        <div className="px-4 pb-3 text-[10px] text-gray-400">v1.0 • © SAKTI</div>
+      {/* Info pengguna */}
+      <div className="border-t border-gray-100">
+        <UserMiniCard user={user} />
       </div>
     </div>
   );
 
-  // ============================================================
-  // Render: Mobile Overlay + Drawer + Desktop Sidebar
-  // ============================================================
   return (
     <>
-      {/* Mobile overlay (transparan hitam, klik untuk tutup) */}
-      <div
-        className={cn(
-          'lg:hidden fixed inset-0 bg-black/50 z-40 transition-opacity',
-          isMobileOpen ? 'opacity-100 visible' : 'opacity-0 invisible'
-        )}
-        onClick={onToggleMobile}
-      />
+      {/* Desktop sidebar */}
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col bg-white border-r border-gray-200 z-30">
+        {sidebarContent}
+      </aside>
 
-      {/* Mobile drawer (bergeser dari kiri) */}
-      <div
-        className={cn(
-          'lg:hidden fixed top-0 left-0 h-full w-64 z-50 transform transition-transform duration-300',
-          isMobileOpen ? 'translate-x-0' : '-translate-x-full'
-        )}
-      >
-        <div className="h-full shadow-2xl">{sidebarContent}</div>
-      </div>
-
-      {/* Desktop sidebar (selalu tampil di kiri) */}
-      <div className="hidden lg:flex lg:flex-col lg:w-64 lg:h-full lg:fixed">
-        <div className="h-full shadow-sm">{sidebarContent}</div>
-      </div>
+      {/* Mobile overlay */}
+      {isMobileOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div
+            className="absolute inset-0 bg-gray-900/50"
+            onClick={onToggleMobile}
+            aria-hidden="true"
+          />
+          <motion.aside
+            initial={{ x: -280 }}
+            animate={{ x: 0 }}
+            exit={{ x: -280 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+            className="relative flex h-full w-64 flex-col bg-white shadow-xl"
+          >
+            {sidebarContent}
+          </motion.aside>
+        </div>
+      )}
     </>
   );
 }

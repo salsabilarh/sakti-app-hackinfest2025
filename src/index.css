@@ -52,7 +52,13 @@ html, body, #root {
   border-radius: 0.75rem !important;
   box-shadow: 0 8px 24px rgba(0,0,0,0.1) !important;
 }
-#webchat .bpFab, #webchat-mobile .bpFab { display: none !important; }
+#webchat .bpWebchat iframe {
+  width: 100% !important;
+  height: 100% !important;
+  border: none !important;
+  border-radius: 0.75rem !important;
+}
+#webchat .bpFab, #webchat-mobile .bpFab, #webchat .bp-header .bp-close { display: none !important; }
 
 /* Form controls long text ellipsis (mobile) */
 select { max-width: 100%; }

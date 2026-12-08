@@ -1,0 +1,339 @@
+// src/pages/EditProfilePage.jsx
+import React, { useEffect, useMemo, useState } from 'react';
+import { Helmet } from 'react-helmet';
+import { motion } from 'framer-motion';
+import { useAuth } from '@/store/AuthContext.jsx';
+import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { Label } from '@/components/ui/label.jsx';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.jsx';
+import { useToast } from '@/components/ui/use-toast.js';
+import {
+  Select, SelectContent, SelectItem,
+  SelectTrigger, SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog, DialogContent, DialogDescription,
+  DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  Eye, EyeOff, ShieldCheck, AtSign,
+  Building2, User2, CheckCircle2, AlertCircle,
+} from 'lucide-react';
+import { changePassword, submitChangeRequest, updateProfile } from '@/services/authService';
+import { getUnits } from '@/services/referenceService';
+import { getErrorMessage } from '@/utils/errors';
+import { toTitleCase } from '@/utils/stringUtils';
+import { getInitials } from '@/utils/stringUtils';
+import { REQUESTABLE_ROLES } from '@/constants';
+import { getPasswordStrength, PASSWORD_RULE_HINT, STRENGTH_BAR_CLASSES, STRONG_PASSWORD_REGEX } from '@/utils/passwordUtils';
+
+// ─── Utils ────────────────────────────────────────────────────────────────────
+
+// ─── Komponen ─────────────────────────────────────────────────────────────────
+function EditProfilePage() {
+  const { user, updateUser } = useAuth();
+  const { toast } = useToast();
+
+  // ── Profile form ───────────────────────────────────────────────────────────
+  const [formData, setFormData] = useState({ full_name: user?.full_name || '' });
+  const [savingInfo, setSavingInfo] = useState(false);
+
+  useEffect(() => {
+    setFormData({ full_name: user?.full_name || '' });
+  }, [user?.full_name]);
+
+  const handleInfoSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = formData.full_name?.trim();
+    if (!trimmed) {
+      toast({ title: 'Nama tidak boleh kosong', variant: 'destructive' });
+      return;
+    }
+    if (trimmed === user?.full_name) {
+      toast({ title: 'Tidak ada perubahan', description: 'Nama masih sama dengan sebelumnya.' });
+      return;
+    }
+    setSavingInfo(true);
+    try {
+      const profile = await updateProfile({ fullName: trimmed });
+      updateUser(profile);
+      toast({ title: 'Profil Diperbarui', description: 'Nama berhasil disimpan ke profil Anda.' });
+    } catch (err) {
+      toast({ title: 'Gagal memperbarui profil', description: getErrorMessage(err), variant: 'destructive' });
+    } finally {
+      setSavingInfo(false);
+    }
+  };
+
+  // ── Password form ──────────────────────────────────────────────────────────
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [show, setShow] = useState({ current: false, next: false, confirm: false });
+  const score = useMemo(() => getPasswordStrength(passwordData.newPassword), [passwordData.newPassword]);
+  const [changingPw, setChangingPw] = useState(false);
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (!STRONG_PASSWORD_REGEX.test(passwordData.newPassword)) {
+      toast({ title: 'Password Lemah', description: PASSWORD_RULE_HINT, variant: 'destructive' });
+      return;
+    }
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      toast({ title: 'Password Tidak Cocok', description: 'Password baru dan konfirmasi tidak sama.', variant: 'destructive' });
+      return;
+    }
+    setChangingPw(true);
+    try {
+      await changePassword(passwordData);
+      toast({ title: 'Password Diubah', description: 'Password berhasil diubah.' });
+      setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    } catch (error) {
+      toast({ title: 'Gagal Mengubah Password', description: getErrorMessage(error, 'Silakan coba lagi.'), variant: 'destructive' });
+    } finally {
+      setChangingPw(false);
+    }
+  };
+
+  // ── Unit + Role change request ─────────────────────────────────────────────────
+  const [units, setUnits] = useState([]);
+  const [requestedRole, setRequestedRole] = useState('');
+  const [requestedUnitId, setRequestedUnitId] = useState('');
+  const [requestingChange, setRequestingChange] = useState(false);
+  const [loadingUnits, setLoadingUnits] = useState(false);
+
+  // Daftar role yang bisa diminta (tidak termasuk admin, dan tidak sama dengan role sekarang)
+  const availableRoles = REQUESTABLE_ROLES.filter((role) => role !== user?.role);
+
+  useEffect(() => {
+    const fetchUnits = async () => {
+      setLoadingUnits(true);
+      try {
+        setUnits(await getUnits());
+      } catch (error) {
+        toast({ title: 'Gagal memuat daftar unit', description: getErrorMessage(error), variant: 'destructive' });
+        setUnits([]);
+      } finally {
+        setLoadingUnits(false);
+      }
+    };
+    fetchUnits();
+  }, [toast]);
+
+  const handleChangeRequest = async () => {
+    if (!requestedRole && !requestedUnitId) {
+      toast({ title: 'Pilih Perubahan', description: 'Pilih minimal satu: role baru atau unit baru.', variant: 'destructive' });
+      return;
+    }
+    // Jika role dipilih, pastikan berbeda dengan role saat ini
+    if (requestedRole && requestedRole === user?.role) {
+      toast({ title: 'Role Sama', description: 'Role yang dipilih sama dengan role Anda saat ini.', variant: 'destructive' });
+      return;
+    }
+    // Jika unit dipilih, pastikan berbeda dengan unit saat ini
+    if (requestedUnitId && user?.unit_kerja?.id === requestedUnitId) {
+      toast({ title: 'Unit Sama', description: 'Unit yang dipilih sama dengan unit Anda saat ini.', variant: 'destructive' });
+      return;
+    }
+    setRequestingChange(true);
+    try {
+      await submitChangeRequest({ requestedRole, requestedUnitId });
+      let pesan = '';
+      if (requestedRole && requestedUnitId) pesan = 'Permintaan perubahan role dan unit berhasil diajukan.';
+      else if (requestedRole) pesan = 'Permintaan perubahan role berhasil diajukan.';
+      else pesan = 'Permintaan perubahan unit berhasil diajukan.';
+      toast({ title: 'Permintaan Terkirim', description: pesan });
+      setRequestedRole('');
+      setRequestedUnitId('');
+    } catch (error) {
+      toast({ title: 'Gagal Mengirim Permintaan', description: getErrorMessage(error, 'Silakan coba lagi.'), variant: 'destructive' });
+    } finally {
+      setRequestingChange(false);
+    }
+  };
+
+  // Reset pilihan saat modal ditutup (opsional, tapi tidak ada onOpenChange di sini, kita tangani dengan state lokal)
+  // Untuk memudahkan, kita gunakan Dialog trigger tanpa state internal, namun kita bisa buat state lokal untuk modal.
+  // Kita akan gunakan state `openChangeModal` agar bisa reset setelah submit.
+  const [openChangeModal, setOpenChangeModal] = useState(false);
+
+  const resetChangeForm = () => {
+    setRequestedRole('');
+    setRequestedUnitId('');
+  };
+
+  const handleModalClose = (open) => {
+    if (!open) resetChangeForm();
+    setOpenChangeModal(open);
+  };
+
+  // ────────────────────────────────────────────────────────────────────────────
+  const initials = useMemo(() => getInitials(user?.full_name || ''), [user?.full_name]);
+  const roleLabel = useMemo(() => toTitleCase(user?.role), [user?.role]);
+
+  return (
+    <>
+      <Helmet>
+        <title>Profil Saya | SAKTI Platform</title>
+        <meta name="description" content="Kelola profil, unit kerja, role, dan kata sandi Anda." />
+      </Helmet>
+
+      <div className="space-y-6">
+        {/* Identity Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="relative overflow-hidden rounded-3xl border border-gray-100 bg-gradient-to-r from-indigo-50 to-white"
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(600px_200px_at_20%_-40%,rgba(99,102,241,0.18),transparent)]" />
+          <div className="relative p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <div className="size-14 sm:size-16 rounded-2xl grid place-items-center bg-indigo-100 text-[#000476] font-bold text-lg ring-1 ring-indigo-200/70">
+                {initials || <User2 className="w-6 h-6" />}
+              </div>
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">{user?.full_name || '-'}</h1>
+                <div className="flex flex-wrap items-center gap-2 mt-1 text-sm text-gray-600">
+                  <span className="inline-flex items-center gap-1"><AtSign className="w-4 h-4 text-indigo-600" />{user?.email || '-'}</span>
+                  <span className="inline-flex items-center gap-1"><ShieldCheck className="w-4 h-4 text-indigo-600" />{roleLabel || '-'}</span>
+                  <span className="inline-flex items-center gap-1"><Building2 className="w-4 h-4 text-indigo-600" />{user?.unit_kerja?.name || '-'}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Tombol Ajukan Perubahan Role / Unit */}
+            {user?.role !== 'admin' && (
+              <Dialog open={openChangeModal} onOpenChange={handleModalClose}>
+                <DialogTrigger asChild>
+                  <Button className="bg-[#000476] hover:bg-indigo-900 text-white rounded-xl">
+                    Ajukan Perubahan Role / Unit
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[480px]">
+                  <DialogHeader>
+                    <DialogTitle>Ajukan Perubahan Role / Unit Kerja</DialogTitle>
+                    <DialogDescription>
+                      Pilih role baru dan/atau unit kerja baru. Minimal salah satu harus diisi.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    {/* Role baru */}
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label className="text-right">Role Baru</Label>
+                      <div className="col-span-3">
+                        <Select value={requestedRole} onValueChange={setRequestedRole} disabled={availableRoles.length === 0}>
+                          <SelectTrigger>
+                            <SelectValue placeholder={availableRoles.length === 0 ? "Tidak ada role lain" : "Pilih role (opsional)"} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {availableRoles.map(r => <SelectItem key={r} value={r}>{toTitleCase(r)}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                        <p className="mt-1 text-xs text-gray-500">Role yang tersedia: Management, Viewer</p>
+                      </div>
+                    </div>
+                    {/* Unit baru */}
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label className="text-right">Unit Baru</Label>
+                      <div className="col-span-3">
+                        <Select value={requestedUnitId} onValueChange={setRequestedUnitId} disabled={loadingUnits}>
+                          <SelectTrigger>
+                            <SelectValue placeholder={loadingUnits ? "Memuat unit..." : "Pilih unit (opsional)"} />
+                          </SelectTrigger>
+                          <SelectContent className="max-h-72 overflow-y-auto">
+                            {units.map(unit => (
+                              <SelectItem key={unit.id} value={String(unit.id)}>{unit.name}</SelectItem>
+                            ))}
+                            {units.length === 0 && !loadingUnits && <div className="px-2 py-1 text-sm text-gray-500">Tidak ada unit tersedia</div>}
+                          </SelectContent>
+                        </Select>
+                        <p className="mt-1 text-xs text-gray-500">Pastikan unit sesuai dengan struktur organisasi.</p>
+                      </div>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button type="button" variant="secondary" onClick={() => setOpenChangeModal(false)}>Batal</Button>
+                    <Button
+                      onClick={handleChangeRequest}
+                      disabled={requestingChange || (!requestedRole && !requestedUnitId)}
+                      className="bg-[#000476] hover:bg-indigo-900"
+                    >
+                      {requestingChange ? 'Mengirim…' : 'Kirim Permintaan'}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
+        </motion.div>
+
+        {/* Grid dua kolom */}
+        <div className="grid lg:grid-cols-2 gap-6">
+          {/* Informasi Profil */}
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.05 }}>
+            <Card className="border-0 shadow-lg rounded-2xl">
+              <CardHeader><CardTitle>Informasi Profil</CardTitle></CardHeader>
+              <CardContent>
+                <form onSubmit={handleInfoSubmit} className="space-y-4">
+                  <div>
+                    <Label htmlFor="name">Nama Lengkap</Label>
+                    <Input id="name" value={formData.full_name} onChange={(e) => setFormData({ full_name: e.target.value })} placeholder="Nama lengkap Anda" />
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div><Label htmlFor="email">Email</Label><Input id="email" value={user?.email || ''} disabled className="bg-gray-50" /></div>
+                    <div><Label htmlFor="role">Role</Label><Input id="role" value={roleLabel || ''} disabled className="bg-gray-50" /></div>
+                  </div>
+                  <div><Label htmlFor="unit_kerja">Unit Kerja</Label><Input id="unit_kerja" value={user?.unit_kerja?.name || '-'} disabled className="bg-gray-50" /></div>
+                  <div className="flex items-center gap-2 pt-2">
+                    <Button type="submit" className="bg-[#000476] hover:bg-indigo-900 text-white" disabled={savingInfo}>
+                      {savingInfo ? 'Menyimpan…' : 'Simpan Perubahan'}
+                    </Button>
+                    <span className="text-xs text-gray-500"><CheckCircle2 className="inline w-3.5 h-3.5 mr-1 text-emerald-600" />Perubahan nama tersimpan ke profil.</span>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          {/* Ubah Password */}
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.1 }}>
+            <Card className="border-0 shadow-lg rounded-2xl">
+              <CardHeader><CardTitle>Ubah Password</CardTitle></CardHeader>
+              <CardContent>
+                <form onSubmit={handlePasswordSubmit} className="space-y-4">
+                  <div className="relative">
+                    <Label htmlFor="currentPassword">Password Saat Ini</Label>
+                    <Input id="currentPassword" type={show.current ? 'text' : 'password'} value={passwordData.currentPassword} onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })} required className="pr-10" />
+                    <button type="button" onClick={() => setShow(s => ({ ...s, current: !s.current }))} className="absolute right-3 top-[38px] text-gray-500">{show.current ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                  </div>
+                  <div className="relative">
+                    <Label htmlFor="newPassword">Password Baru</Label>
+                    <Input id="newPassword" type={show.next ? 'text' : 'password'} value={passwordData.newPassword} onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })} required className="pr-10" />
+                    <button type="button" onClick={() => setShow(s => ({ ...s, next: !s.next }))} className="absolute right-3 top-[38px] text-gray-500">{show.next ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                    <div className="mt-2"><div className="flex gap-1">{Array.from({ length: 5 }).map((_, i) => (<div key={i} className={`h-1.5 flex-1 rounded transition-colors ${i < score ? STRENGTH_BAR_CLASSES[score] : 'bg-gray-200'}`} />))}</div><p className="text-[11px] mt-1 text-gray-500 flex items-center gap-1">{score < 3 ? (<><AlertCircle className="w-3.5 h-3.5 text-rose-500" />Tambahkan huruf besar, angka, dan simbol.</>) : score < 5 ? 'Lumayan. Tambahkan variasi untuk lebih kuat.' : 'Password kuat.'}</p></div>
+                  </div>
+                  <div className="relative">
+                    <Label htmlFor="confirmPassword">Konfirmasi Password Baru</Label>
+                    <Input id="confirmPassword" type={show.confirm ? 'text' : 'password'} value={passwordData.confirmPassword} onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })} required className="pr-10" />
+                    <button type="button" onClick={() => setShow(s => ({ ...s, confirm: !s.confirm }))} className="absolute right-3 top-[38px] text-gray-500">{show.confirm ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                    {passwordData.confirmPassword && passwordData.confirmPassword !== passwordData.newPassword && (<p className="text-xs text-rose-500 mt-1 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" />Password tidak cocok.</p>)}
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button type="submit" className="bg-[#000476] hover:bg-indigo-900 text-white" disabled={changingPw}>{changingPw ? 'Memproses…' : 'Ubah Password'}</Button>
+                    <p className="text-xs text-gray-500">Min. 8 karakter: besar, kecil, angka, simbol.</p>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default EditProfilePage;
