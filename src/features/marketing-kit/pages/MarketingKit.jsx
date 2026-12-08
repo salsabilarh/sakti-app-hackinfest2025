@@ -14,6 +14,7 @@ import PageHeader from '@/components/common/PageHeader';
 import DataTable from '@/components/common/DataTable';
 import FilterBar from '@/components/common/FilterBar';
 import FilterSelect from '@/components/common/FilterSelect';
+import FilterCombobox from '@/components/common/FilterCombobox';
 import SearchInput from '@/components/common/SearchInput';
 import IconButton from '@/components/common/IconButton';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
@@ -127,7 +128,7 @@ function MarketingKit() {
             onReset={resetFilters}
           >
             <FilterSelect label="Filter tipe file" allLabel="Semua Tipe" value={fileType} onChange={setFileType} options={FILE_TYPE_OPTIONS} />
-            <FilterSelect label="Filter layanan" allLabel="Semua Layanan" value={serviceId} onChange={setServiceId} options={serviceFilterOptions} />
+            <FilterCombobox label="Filter layanan" allLabel="Semua Layanan" value={serviceId} onChange={setServiceId} options={serviceFilterOptions} searchPlaceholder="Cari nama atau kode layanan…" />
           </FilterBar>
         )}
       />
