@@ -2,9 +2,9 @@
  * services/marketingKitService.js
  * Marketing kit. Base path: /api/marketing-kits
  *
- * Backend tidak pernah mengirim URL file. File hanya bisa diunduh lewat
- * requestDownloadUrl(), yang mencatat tujuan download dan mengembalikan
- * signed URL berumur 60 detik.
+ * Backend tidak pernah mengirim lokasi file Cloudinary. File hanya bisa dibuka lewat
+ * requestFileUrl(), yang mencatat tujuan download dan mengembalikan tautan
+ * bertoken berumur 60 detik.
  */
 
 import apiClient from './apiClient';
@@ -39,8 +39,8 @@ export async function deleteMarketingKit(id) {
   return data;
 }
 
-/** @returns {Promise<string>} Signed URL download berumur pendek */
-export async function requestDownloadUrl(id, purpose) {
+/** @returns {Promise<string>} Tautan file bertoken berumur 60 detik, untuk dibuka di tab baru */
+export async function requestFileUrl(id, purpose) {
   const { data } = await apiClient.post(`/marketing-kits/${id}/download`, { purpose });
-  return data.download_url;
+  return data.file_url;
 }

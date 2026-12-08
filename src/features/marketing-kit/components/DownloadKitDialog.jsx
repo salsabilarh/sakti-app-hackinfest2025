@@ -1,7 +1,8 @@
 /**
  * features/marketing-kit/components/DownloadKitDialog.jsx
- * Formulir tujuan penggunaan sebelum mengunduh. Backend mencatat tujuan ke log
- * download lalu mengembalikan signed URL berumur pendek.
+ * Formulir tujuan penggunaan sebelum membuka file. Backend mencatat tujuan ke log
+ * download lalu mengembalikan tautan file bertoken berumur 60 detik. Tautan dibuka
+ * di tab baru: PDF ditampilkan, format Word dan PowerPoint diunduh.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -14,7 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/store/AuthContext';
-import { requestDownloadUrl } from '@/services/marketingKitService';
+import { requestFileUrl } from '@/services/marketingKitService';
 import { HTTP } from '@/constants';
 import { getErrorMessage } from '@/utils/errors';
 
@@ -51,13 +52,26 @@ export default function DownloadKitDialog({ kit, onClose }) {
     }
 
     setSubmitting(true);
+    // Tab dibuka sekarang, selagi masih di dalam aksi klik user. Bila dibuka setelah await,
+    // browser memperlakukannya sebagai pop-up dan memblokirnya.
+    const fileTab = window.open('', '_blank');
+    if (fileTab) fileTab.opener = null;
+
     try {
-      const downloadUrl = await requestDownloadUrl(kit.id, trimmed);
-      // Signed URL hanya berlaku 60 detik, jadi langsung dibuka agar browser mengunduh
-      window.location.assign(downloadUrl);
-      toast({ title: 'Unduhan dimulai', description: `"${kit.name}" sedang diunduh.` });
+      const fileUrl = await requestFileUrl(kit.id, trimmed);
+      if (fileTab) {
+        fileTab.location.replace(fileUrl);
+      } else {
+        // Pop-up diblokir: buka di tab ini agar file tetap bisa diakses
+        window.location.assign(fileUrl);
+      }
+      toast({
+        title: 'File sedang dibuka',
+        description: `"${kit.name}" dibuka di tab baru. File Word dan PowerPoint akan diunduh.`,
+      });
       onClose();
     } catch (err) {
+      if (fileTab) fileTab.close();
       const message = STATUS_MESSAGES[err.response?.status] || getErrorMessage(err, 'Gagal memproses unduhan.');
       setError(message);
     } finally {
