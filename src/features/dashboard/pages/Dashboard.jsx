@@ -6,18 +6,18 @@
  *   Seluruh logika Botpress ada di hooks/useBotpressWebchat.js.
  */
 
-import React, { useRef } from 'react';
+import React from 'react';
 import { Helmet }       from 'react-helmet';
 import { motion }       from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.jsx';
 import { useAuth }       from '@/store/AuthContext';
 import WelcomeBanner     from '../components/WelcomeBanner';
+import { BOTPRESS } from '@/constants';
 import { useBotpressWebchat } from '../hooks/useBotpressWebchat';
 
 function Dashboard() {
   const { user } = useAuth();
-  const webchatHostRef = useRef(null);
-  useBotpressWebchat(webchatHostRef);
+  useBotpressWebchat();
 
   return (
     <>
@@ -48,8 +48,8 @@ function Dashboard() {
 
             <CardContent>
               <div className="relative w-full h-[60vh] sm:h-[65vh] lg:h-[70vh] rounded-xl overflow-hidden border">
-                {/* Container #webchat dipasang oleh useBotpressWebchat */}
-                <div ref={webchatHostRef} className="absolute inset-0" />
+                {/* Botpress menempelkan webchat ke elemen ber-id HOST_ID */}
+                <div id={BOTPRESS.HOST_ID} className="absolute inset-0" />
               </div>
             </CardContent>
           </Card>

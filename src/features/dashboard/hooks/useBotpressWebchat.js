@@ -1,91 +1,48 @@
 /**
  * features/dashboard/hooks/useBotpressWebchat.js
  *
- * Menyematkan webchat Botpress ke dalam elemen host di Dashboard.
+ * Memuat webchat Botpress hanya saat Dashboard dibuka.
  *
- * Botpress hanya bisa di-init sekali per halaman dan menempel ke satu elemen DOM.
- * Agar chat tidak hilang saat user pindah halaman lalu kembali ke Dashboard,
- * container #webchat dibuat sekali dan dipindahkan (bukan dibuat ulang) ke host
- * setiap kali Dashboard dirender. Riwayat percakapan ikut terjaga.
- * Styling container ada di index.css (#webchat ...).
+ * Alur Botpress v3.7: inject.js menyediakan window.botpress, lalu file konfigurasi
+ * (dikelola dari Botpress Studio) memanggil window.botpress.init(). Karena konfigurasi
+ * memuat embeddedChatId, widget menempel ke elemen dengan id BOTPRESS.HOST_ID dan
+ * dilepas saat elemen itu hilang dari DOM. Halaman lain (termasuk login dan
+ * registrasi) tidak memuat script ini dan tidak punya elemen host.
  */
 
 import { useEffect } from 'react';
 import { BOTPRESS } from '@/constants';
 
-const OPEN_DELAY_MS = 400;
+let loadPromise = null;
 
-let scriptPromise = null;
-let container = null;
-
-function getContainer() {
-  if (!container) {
-    container = document.createElement('div');
-    container.id = BOTPRESS.CONTAINER_ID;
-    container.className = 'absolute inset-0 w-full h-full';
-  }
-  return container;
-}
-
-function loadScript() {
-  if (window.botpress) return Promise.resolve();
-  if (!scriptPromise) {
-    scriptPromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = BOTPRESS.SCRIPT_URL;
-      script.async = true;
-      script.onload = resolve;
-      script.onerror = () => {
-        scriptPromise = null; // izinkan percobaan ulang di kunjungan berikutnya
-        reject(new Error('Script Botpress gagal dimuat'));
-      };
-      document.body.appendChild(script);
-    });
-  }
-  return scriptPromise;
-}
-
-function initOnce() {
-  if (!window.botpress || window.__botpressInitialized) return;
-  window.__botpressInitialized = true;
-  window.botpress.init({
-    botId:         BOTPRESS.BOT_ID,
-    clientId:      BOTPRESS.CLIENT_ID,
-    selector:      `#${BOTPRESS.CONTAINER_ID}`,
-    configuration: BOTPRESS.CONFIGURATION,
+function appendScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = false; // jaga urutan eksekusi: inject.js dulu, lalu konfigurasi
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`Script gagal dimuat: ${src}`));
+    document.body.appendChild(script);
   });
 }
 
-const openWidget = () => window.botpress?.open();
+/** Memuat kedua script sekali per sesi halaman. Gagal memuat boleh dicoba ulang. */
+function loadWebchat() {
+  if (!loadPromise) {
+    loadPromise = appendScript(BOTPRESS.INJECT_URL)
+      .then(() => appendScript(BOTPRESS.CONFIG_URL))
+      .catch((error) => {
+        loadPromise = null;
+        throw error;
+      });
+  }
+  return loadPromise;
+}
 
-/** @param {React.RefObject<HTMLElement>} hostRef - elemen tempat webchat ditampilkan */
-export function useBotpressWebchat(hostRef) {
+/** Panggil di halaman yang merender elemen dengan id BOTPRESS.HOST_ID. */
+export function useBotpressWebchat() {
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return undefined;
-    host.appendChild(getContainer());
-
-    let cancelled = false;
-    let openTimer;
-    loadScript()
-      .then(() => {
-        if (cancelled) return;
-        initOnce();
-        openTimer = setTimeout(openWidget, OPEN_DELAY_MS);
-      })
-      .catch(() => { /* Chatbot opsional: dashboard tetap berfungsi tanpa widget */ });
-
-    // Botpress kadang menutup widget saat window tidak aktif
-    const reopenWhenVisible = () => document.visibilityState === 'visible' && openWidget();
-    window.addEventListener('focus', openWidget);
-    document.addEventListener('visibilitychange', reopenWhenVisible);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(openTimer);
-      window.removeEventListener('focus', openWidget);
-      document.removeEventListener('visibilitychange', reopenWhenVisible);
-      getContainer().remove();
-    };
-  }, [hostRef]);
+    // Chatbot opsional: dashboard tetap berfungsi bila script gagal dimuat.
+    loadWebchat().catch(() => {});
+  }, []);
 }

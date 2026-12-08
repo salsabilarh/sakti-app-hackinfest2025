@@ -45,11 +45,6 @@ function RegistrationPage() {
   const [showPassword,         setShowPassword]         = useState(false);
   const [showConfirmPassword,  setShowConfirmPassword]  = useState(false);
 
-  useEffect(() => {
-    document.body.classList.add('login-page');
-    return () => document.body.classList.remove('login-page');
-  }, []);
-
   // Ambil daftar unit kerja dari Backend saat komponen mount
   useEffect(() => {
     const fetchWorkUnits = async () => {

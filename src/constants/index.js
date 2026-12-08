@@ -103,24 +103,14 @@ export const HTTP = {
   TOO_MANY_REQUESTS:     429,
   INTERNAL_SERVER_ERROR: 500,
 };
-// ─── BOTPRESS (chatbot di Dashboard) ──────────────────────────────────────────
-// Domain script & iframe sudah diizinkan di CSP vercel.json (script-src, frame-src).
+// ─── BOTPRESS (chatbot, hanya di Dashboard) ───────────────────────────────────
+// Konfigurasi bot (botId, clientId, tema, nama) ada di file CONFIG_URL yang dikelola
+// dari Botpress Studio, jadi tidak diduplikasi di sini. Domain kedua script sudah
+// diizinkan di CSP vercel.json (script-src: cdn.botpress.cloud dan *.bpcontent.cloud).
 export const BOTPRESS = Object.freeze({
-  SCRIPT_URL:   'https://cdn.botpress.cloud/webchat/v3.1/inject.js',
-  BOT_ID:       'ca0e2a53-b7b1-4b4d-90e2-7b93d67b28e0',
-  CLIENT_ID:    '48967a19-c892-47f0-8f46-e7cfd3153a98',
-  CONTAINER_ID: 'webchat',
-  CONFIGURATION: {
-    version:         'v1',
-    botName:         'SAKTI Assistant',
-    botAvatar:       'https://files.bpcontent.cloud/2025/07/27/09/20250727092708-YXL6QMAF.png',
-    color:           '#000476',
-    variant:         'solid',
-    headerVariant:   'solid',
-    themeMode:       'dark',
-    fontFamily:      'inter',
-    radius:          4,
-    feedbackEnabled: false,
-    footer:          '',
-  },
+  INJECT_URL: 'https://cdn.botpress.cloud/webchat/v3.7/inject.js',
+  CONFIG_URL: 'https://files.bpcontent.cloud/2025/07/27/08/20250727081827-EZLBQHOG.js',
+  // Harus sama dengan embeddedChatId di CONFIG_URL. Widget tampil selama elemen
+  // dengan id ini ada di halaman, dan dilepas otomatis saat elemennya hilang.
+  HOST_ID:    'bp-embedded-webchat',
 });

@@ -42,30 +42,9 @@ html, body, #root {
 .text-primary { color: #000476 !important; }
 .hover\:bg-primary\/90:hover { background-color: #000476; }
 
-/* Make webchat always fill parent with rounded corners and no FAB */
-#webchat .bpWebchat, #webchat-mobile .bpWebchat {
-  position: unset !important;
-  width: 100% !important;
-  height: 100% !important;
-  max-height: 100% !important;
-  max-width: 100% !important;
-  border-radius: 0.75rem !important;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.1) !important;
-}
-#webchat .bpWebchat iframe {
-  width: 100% !important;
-  height: 100% !important;
-  border: none !important;
-  border-radius: 0.75rem !important;
-}
-#webchat .bpFab, #webchat-mobile .bpFab, #webchat .bp-header .bp-close { display: none !important; }
-
 /* Form controls long text ellipsis (mobile) */
 select { max-width: 100%; }
 select option { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* Sembunyikan floating FAB global saat bukan di halaman login/register */
-body:not(.login-page):not(.register-page) .bpFab { display: none !important; }
 
 /* Utility kecil: breakpoint "xs" (Tailwind default tidak ada) */
 @media (min-width: 420px) {

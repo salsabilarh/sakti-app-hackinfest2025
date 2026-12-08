@@ -5,7 +5,7 @@
  *   Aksi autentikasi dilakukan melalui useAuth dari AuthContext.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Helmet }                    from 'react-helmet';
 import { motion }                    from 'framer-motion';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
@@ -30,12 +30,6 @@ function LoginPage() {
   // Tujuan redirect setelah login berhasil (deep link sebelum login, atau dashboard).
   // User yang sudah login tidak sampai ke halaman ini (lihat GuestPage di App.jsx).
   const redirectTo = location.state?.from?.pathname || '/dashboard';
-
-  // Tambah class ke body untuk override CSS global halaman login jika diperlukan
-  useEffect(() => {
-    document.body.classList.add('login-page');
-    return () => document.body.classList.remove('login-page');
-  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
