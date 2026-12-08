@@ -107,8 +107,7 @@ function Sidebar({ isMobileOpen, onToggleMobile }) {
     <div className="flex h-full flex-col">
       {/* Logo */}
       <div className="flex items-center gap-3 px-4 py-5 border-b border-gray-100">
-        <img src="/simbol.png" alt="SAKTI Logo" className="h-8 w-8 object-contain" />
-        <span className="font-bold text-[#000476] text-lg tracking-tight">SAKTI</span>
+        <img src="/sakti.png" alt="SAKTI Logo" className="h-8 w-8 object-contain" />
       </div>
 
       {/* Navigasi */}
