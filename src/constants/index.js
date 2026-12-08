@@ -43,6 +43,13 @@ export const ROLES = {
   VIEWER:     'viewer',     // Hanya dapat membaca; tidak bisa akses marketing kit
 };
 
+/** Label role yang ditampilkan di UI. */
+export const ROLE_LABELS = Object.freeze({
+  [ROLES.ADMIN]:      'Admin',
+  [ROLES.MANAGEMENT]: 'Manajemen',
+  [ROLES.VIEWER]:     'Viewer',
+});
+
 /** Role yang boleh dipilih saat registrasi mandiri (admin hanya dibuat oleh admin). Sama dengan backend constants/roles.js */
 export const REGISTRABLE_ROLES = [ROLES.MANAGEMENT, ROLES.VIEWER];
 
@@ -59,11 +66,10 @@ export const MARKETING_KIT_ROLES = [ROLES.ADMIN, ROLES.MANAGEMENT];
 export const WRITE_UNIT_TYPES = ['sbu', 'ppk'];
 
 // ─── PAGINATION ───────────────────────────────────────────────────────────────
-export const PAGINATION = {
+/** Satu ukuran halaman untuk semua tabel agar pengalaman antar menu seragam. */
+export const PAGINATION = Object.freeze({
   DEFAULT_LIMIT: 10,
-  ADMIN_LIMIT:   30,
-  MAX_LIMIT:     100, // Batas maksimum backend (parsePagination)
-};
+});
 
 // ─── UPLOAD CONSTRAINTS ───────────────────────────────────────────────────────
 /** Batasan upload sesuai konfigurasi Backend (uploadCloudinary.js). */
@@ -81,6 +87,15 @@ export const UPLOAD = {
   ],
   FILE_TYPES: ['Flyer', 'Pitch Deck', 'Brochure', 'Technical Document', 'Others'],
 };
+
+/** Label tampilan tipe file. Nilai (key) tetap sama dengan yang tersimpan di database. */
+export const FILE_TYPE_LABELS = Object.freeze({
+  Flyer:                'Flyer',
+  'Pitch Deck':         'Pitch Deck',
+  Brochure:             'Brosur',
+  'Technical Document': 'Dokumen Teknis',
+  Others:               'Lainnya',
+});
 
 // ─── RATE LIMIT MESSAGES ──────────────────────────────────────────────────────
 /** Pesan yang ditampilkan saat Backend mengembalikan status 429. */

@@ -7,6 +7,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { NativeSelect } from '@/components/ui/native-select';
 import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { Label } from '@/components/ui/label.jsx';
@@ -14,7 +15,6 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { useToast } from '@/components/ui/use-toast.js';
 import { getErrorMessage } from '@/utils/errors';
 
-const SELECT_CLASS = 'w-full h-10 rounded-md border border-input bg-background px-3 text-sm';
 const EMPTY_VALUES = { parentId: '', code: '', name: '' };
 
 /**
@@ -71,10 +71,10 @@ export default function MasterDataDialog({
           {parent && (
             <div className="space-y-1.5">
               <Label htmlFor="master-parent">{parent.label}</Label>
-              <select id="master-parent" value={values.parentId} onChange={setField('parentId')} className={SELECT_CLASS}>
+              <NativeSelect id="master-parent" value={values.parentId} onChange={setField('parentId')}>
                 <option value="">-- Pilih {parent.label} --</option>
                 {parent.options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-              </select>
+              </NativeSelect>
             </div>
           )}
           {withCode && (
@@ -89,7 +89,7 @@ export default function MasterDataDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Batal</Button>
-            <Button type="submit" disabled={saving} className="bg-[#000476] hover:bg-indigo-900 text-white">
+            <Button type="submit" disabled={saving}>
               {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} Simpan
             </Button>
           </DialogFooter>

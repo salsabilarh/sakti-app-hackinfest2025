@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -10,7 +9,7 @@
   --card-foreground: 222.2 84% 4.9%;
   --popover: 0 0% 100%;
   --popover-foreground: 222.2 84% 4.9%;
-  --primary: 242.4 100% 11.4%;
+  --primary: 238 100% 23.1%; /* #000476, warna brand SAKTI */
   --primary-foreground: 210 40% 98%;
   --secondary: 210 40% 96%;
   --secondary-foreground: 222.2 84% 4.9%;
@@ -22,7 +21,7 @@
   --destructive-foreground: 210 40% 98%;
   --border: 214.3 31.8% 91.4%;
   --input: 214.3 31.8% 91.4%;
-  --ring: 242.4 100% 11.4%;
+  --ring: 238 100% 23.1%;
   --radius: 0.5rem;
 }
 
@@ -33,32 +32,18 @@ html, body, #root {
   height: 100%;
   margin: 0;
   padding: 0;
-  font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  background-color: #f9fafb;
 }
 
-/* Brand helpers */
-.bg-primary { background-color: #000476 !important; }
-.text-primary { color: #000476 !important; }
-.hover\:bg-primary\/90:hover { background-color: #000476; }
-
-/* Form controls long text ellipsis (mobile) */
-select { max-width: 100%; }
-select option { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* Utility kecil: breakpoint "xs" (Tailwind default tidak ada) */
-@media (min-width: 420px) {
-  .xs\:block { display: block; }
+body {
+  @apply bg-gray-50 font-sans text-gray-900 antialiased;
 }
 
-p {
-  text-align: justify;
-}
-
-ul, ol {
-  margin-left: 1rem;
-  padding-left: 1rem;
-}
-li::marker {
-  color: #000476;
+@layer components {
+  /* Ikon panah untuk <NativeSelect> (appearance-none menghapus panah bawaan browser) */
+  .native-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+  }
 }

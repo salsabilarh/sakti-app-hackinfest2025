@@ -1,28 +1,10 @@
 /**
  * features/jasa/components/ServiceFormSection.jsx
- * Elemen tata letak form layanan: kartu section dan baris label-field.
+ * Baris label-field pada form layanan.
  */
 
 import React from 'react';
-import { motion } from 'framer-motion';
 import { Label } from '@/components/ui/label.jsx';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.jsx';
-
-export function FormSection({ icon, title, children }) {
-  return (
-    <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-      <Card className="border border-gray-200/70 shadow-sm hover:shadow-md rounded-2xl transition-shadow duration-300 h-full">
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-lg font-semibold text-[#000476]">
-            {icon}
-            <span>{title}</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="pt-0">{children}</CardContent>
-      </Card>
-    </motion.div>
-  );
-}
 
 export function FormRow({ label, htmlFor, required = false, hint, children }) {
   return (

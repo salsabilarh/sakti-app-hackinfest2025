@@ -1,114 +1,109 @@
-// src/components/admin/WaitingUsers.jsx
-import React, { useState, useEffect, useCallback } from 'react';
-import { Check, X, Search } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+/**
+ * features/admin/components/WaitingUsers.jsx
+ * Tab Persetujuan Pendaftaran: setujui atau tolak akun hasil registrasi mandiri.
+ */
+
+import React, { useState } from 'react';
+import { Check, X } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import DataTable from '@/components/common/DataTable';
+import FilterBar from '@/components/common/FilterBar';
+import SearchInput from '@/components/common/SearchInput';
+import IconButton from '@/components/common/IconButton';
+import ConfirmDialog from '@/components/common/ConfirmDialog';
+import RoleBadge from '@/components/common/RoleBadge';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { getWaitingUsers, processWaitingUser } from '@/services/adminService';
-import { PAGINATION } from '@/constants';
+import { EMPTY_VALUE, formatDate } from '@/utils/format';
 import { getErrorMessage } from '@/utils/errors';
-import { toTitleCase } from '@/utils/stringUtils';
-import Pagination from '@/components/common/Pagination.jsx';
+import AdminSection from './AdminSection';
 
+const ACTION_COPY = {
+  approve: {
+    title: 'Setujui pendaftaran?',
+    description: (name) => <><strong className="text-gray-900">{name}</strong> akan diaktifkan dan dapat masuk ke SAKTI.</>,
+    confirmLabel: 'Setujui',
+    variant: 'default',
+    success: (name) => `${name} disetujui. Akun sudah aktif.`,
+  },
+  reject: {
+    title: 'Tolak pendaftaran?',
+    description: (name) => <>Pendaftaran <strong className="text-gray-900">{name}</strong> akan ditolak dan tidak diproses lebih lanjut.</>,
+    confirmLabel: 'Tolak',
+    variant: 'destructive',
+    success: (name) => `Pendaftaran ${name} ditolak.`,
+  },
+};
 
-const INITIAL_MODAL = { open: false, action: '', user: null };
-
-function WaitingUsers() {
+export default function WaitingUsers() {
   const { toast } = useToast();
-  const [users, setUsers] = useState([]);
-  const [inputSearch, setInputSearch] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
+  const [pending, setPending] = useState(null); // { user, action }
   const [processing, setProcessing] = useState(false);
-  const [modal, setModal] = useState(INITIAL_MODAL);
 
-  useEffect(() => {
-    const t = setTimeout(() => { setSearchTerm(inputSearch); setCurrentPage(1); }, 350);
-    return () => clearTimeout(t);
-  }, [inputSearch]);
-
-  const fetchUsers = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await getWaitingUsers({
-        page: currentPage, limit: PAGINATION.ADMIN_LIMIT, search: searchTerm || undefined,
-      });
-      setUsers(result.users);
-      setTotalPages(result.pagination.totalPages);
-    } catch (err) {
-      toast({ title: 'Gagal Memuat Data', description: getErrorMessage(err, 'Tidak dapat mengambil data dari server.'), variant: 'destructive' });
-    } finally { setLoading(false); }
-  }, [currentPage, searchTerm, toast]);
-
-  useEffect(() => { fetchUsers(); }, [fetchUsers]);
+  const list = usePaginatedList(getWaitingUsers, {
+    filters: { search: debouncedSearch.trim() },
+    errorTitle: 'Gagal memuat pendaftaran',
+  });
 
   const handleConfirm = async () => {
-    const { user, action } = modal;
-    if (!user) return;
+    const { user, action } = pending;
     setProcessing(true);
     try {
       await processWaitingUser(user.id, action);
-      toast({ title: action === 'approve' ? `${user.full_name} disetujui` : `${user.full_name} ditolak`, description: action === 'approve' ? 'Akun pengguna telah diaktifkan.' : 'Pendaftaran ditolak.' });
-      await fetchUsers();
+      toast({ title: 'Berhasil diproses', description: ACTION_COPY[action].success(user.full_name) });
+      setPending(null);
+      list.reload();
     } catch (err) {
-      toast({ title: 'Gagal Memproses', description: getErrorMessage(err, `Terjadi kesalahan saat memproses ${user.full_name}.`), variant: 'destructive' });
-    } finally { setProcessing(false); setModal(INITIAL_MODAL); }
+      toast({ title: 'Gagal memproses pendaftaran', description: getErrorMessage(err), variant: 'destructive' });
+    } finally {
+      setProcessing(false);
+    }
   };
 
-  return (
-    <>
-      <Card className="border-0 shadow-lg">
-        <CardHeader><CardTitle>User Menunggu Persetujuan</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <Input placeholder="Cari nama atau email…" value={inputSearch} onChange={(e) => setInputSearch(e.target.value)} className="pl-10" disabled={loading} />
-          </div>
-          {loading ? (
-            <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-10 bg-gray-100 animate-pulse rounded" />)}</div>
-          ) : (
-            <div className="rounded-xl border border-gray-100 overflow-hidden">
-              <Table>
-                <TableHeader className="bg-gray-50"><TableRow><TableHead>Nama</TableHead><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead>Unit Kerja</TableHead><TableHead>Tanggal Daftar</TableHead><TableHead className="text-center">Aksi</TableHead></TableRow></TableHeader>
-                <TableBody>
-                  {users.length === 0 ? (
-                    <TableRow><TableCell colSpan={6} className="text-center text-gray-500 py-8">{searchTerm ? `Tidak ada hasil untuk "${searchTerm}".` : 'Tidak ada user yang menunggu persetujuan.'}</TableCell></TableRow>
-                  ) : (
-                    users.map((user, idx) => (
-                      <TableRow key={user.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40'}>
-                        <TableCell className="font-medium">{user.full_name}</TableCell>
-                        <TableCell className="text-gray-600">{user.email}</TableCell>
-                        <TableCell>{toTitleCase(user.role)}</TableCell>
-                        <TableCell>{user.unit?.name || '-'}</TableCell>
-                        <TableCell className="text-gray-600 whitespace-nowrap">{new Date(user.created_at).toLocaleDateString('id-ID')}</TableCell>
-                        <TableCell><div className="flex justify-center gap-2">
-                          <Button size="sm" className="bg-green-500 hover:bg-green-600 text-white" onClick={() => setModal({ open: true, action: 'approve', user })} disabled={loading} aria-label={`Setujui ${user.full_name}`}><Check className="w-4 h-4" /></Button>
-                          <Button size="sm" variant="destructive" onClick={() => setModal({ open: true, action: 'reject', user })} disabled={loading} aria-label={`Tolak ${user.full_name}`}><X className="w-4 h-4" /></Button>
-                        </div></TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-          <Pagination page={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} disabled={loading} />
-        </CardContent>
-      </Card>
+  const columns = [
+    { key: 'full_name', header: 'Nama', className: 'min-w-[12rem]', cell: (u) => <span className="font-medium text-gray-900">{u.full_name}</span> },
+    { key: 'email', header: 'Email' },
+    { key: 'role', header: 'Role', cell: (u) => <RoleBadge role={u.role} /> },
+    { key: 'unit', header: 'Unit Kerja', cell: (u) => u.unit?.name || EMPTY_VALUE },
+    { key: 'created_at', header: 'Tanggal Daftar', className: 'whitespace-nowrap', cell: (u) => formatDate(u.created_at) },
+    {
+      key: 'actions', header: <span className="sr-only">Aksi</span>, className: 'w-px text-right',
+      cell: (u) => (
+        <div className="flex justify-end gap-1">
+          <IconButton icon={Check} label={`Setujui ${u.full_name}`} tone="success" onClick={() => setPending({ user: u, action: 'approve' })} />
+          <IconButton icon={X} label={`Tolak ${u.full_name}`} tone="danger" onClick={() => setPending({ user: u, action: 'reject' })} />
+        </div>
+      ),
+    },
+  ];
 
-      <Dialog open={modal.open} onOpenChange={(v) => !processing && setModal(m => ({ ...m, open: v }))}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{modal.action === 'approve' ? 'Setujui Pendaftaran' : 'Tolak Pendaftaran'}</DialogTitle><DialogDescription>Anda akan <strong>{modal.action === 'approve' ? 'menyetujui' : 'menolak'}</strong> pendaftaran <span className="font-medium">{modal.user?.full_name}</span>. {modal.action === 'approve' ? 'Akun akan diaktifkan dan user bisa login.' : 'Pendaftaran akan ditolak dan tidak diproses lebih lanjut.'}</DialogDescription></DialogHeader>
-          <DialogFooter className="mt-4"><Button variant="outline" onClick={() => setModal(INITIAL_MODAL)} disabled={processing}>Batal</Button><Button className={modal.action === 'approve' ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-red-600 hover:bg-red-700 text-white'} onClick={handleConfirm} disabled={processing}>{processing ? 'Memproses…' : modal.action === 'approve' ? 'Setujui' : 'Tolak'}</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+  const copy = pending && ACTION_COPY[pending.action];
+
+  return (
+    <AdminSection title="Persetujuan Pendaftaran" description="Akun hasil pendaftaran mandiri yang menunggu persetujuan, terlama di atas.">
+      <DataTable
+        caption="Pendaftaran menunggu persetujuan"
+        columns={columns}
+        rows={list.items}
+        loading={list.loading}
+        emptyMessage={search ? 'Tidak ada pendaftaran yang cocok dengan pencarian.' : 'Tidak ada pendaftaran yang menunggu persetujuan.'}
+        pagination={list.pagination}
+        onPageChange={list.setPage}
+        toolbar={<FilterBar search={<SearchInput value={search} onChange={setSearch} placeholder="Cari nama atau email…" />} canReset={Boolean(search)} onReset={() => setSearch('')} />}
+      />
+      <ConfirmDialog
+        open={Boolean(pending)}
+        onOpenChange={(open) => !open && setPending(null)}
+        title={copy?.title}
+        description={copy?.description(pending?.user.full_name)}
+        confirmLabel={copy?.confirmLabel}
+        variant={copy?.variant}
+        loading={processing}
+        onConfirm={handleConfirm}
+      />
+    </AdminSection>
   );
 }
-
-export default WaitingUsers;

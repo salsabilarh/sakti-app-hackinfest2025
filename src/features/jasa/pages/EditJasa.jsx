@@ -44,7 +44,7 @@ export default function EditJasa() {
     return (
       <div className="text-center py-16 space-y-4">
         <p className="text-gray-700">{loadError}</p>
-        <Button asChild variant="outline"><Link to="/daftar-jasa">Kembali ke Daftar</Link></Button>
+        <Button asChild variant="outline"><Link to="/daftar-jasa">Kembali ke Daftar Layanan</Link></Button>
       </div>
     );
   }
@@ -52,18 +52,18 @@ export default function EditJasa() {
   if (!service) {
     return (
       <div className="flex justify-center items-center min-h-[60vh]">
-        <Loader2 className="w-10 h-10 text-[#000476] animate-spin" aria-label="Memuat" />
+        <Loader2 className="size-10 animate-spin text-primary" aria-label="Memuat" />
       </div>
     );
   }
 
   return (
     <>
-      <Helmet><title>Edit {service.name} | SAKTI Platform</title></Helmet>
+      <Helmet><title>Ubah {service.name} | SAKTI Platform</title></Helmet>
       <ServiceForm
         key={service.id}
         mode="edit"
-        title={`Edit: ${service.name}`}
+        title={`Ubah Layanan: ${service.name}`}
         initialValues={toServiceForm(service)}
         locked={{
           code: service.code,

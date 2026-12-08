@@ -8,13 +8,18 @@
  */
 
 import apiClient from './apiClient';
+import { toPagedResult } from './pagination';
 
 const MULTIPART = { headers: { 'Content-Type': 'multipart/form-data' } };
 
-/** @param {{search?: string, service?: string, file_type?: string}} params */
+/**
+ * @param {{search?: string, service?: string, file_type?: string, page?: number, limit?: number}} params
+ * @returns {Promise<{items: object[], pagination: {page, limit, total, totalPages}}>}
+ *   Setiap kit selalu membawa seluruh layanan terkaitnya, apa pun filternya.
+ */
 export async function getMarketingKits(params = {}) {
   const { data } = await apiClient.get('/marketing-kits', { params });
-  return data.data;
+  return toPagedResult(data.data, 'marketing_kits');
 }
 
 /** @param {FormData} formData - files[], service_ids, file_types[] */

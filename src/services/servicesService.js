@@ -4,14 +4,21 @@
  */
 
 import apiClient from './apiClient';
+import { toPagedResult } from './pagination';
 
 /**
  * @param {{search?: string, portfolio_id?: string, sector_id?: string,
  *          sort?: 'name'|'portfolio'|'sector', order?: 'asc'|'desc', page?: number, limit?: number}} params
- * @returns {Promise<{total: number, halaman: number, limit: number, layanan: object[]}>}
+ * @returns {Promise<{items: object[], pagination: {page, limit, total, totalPages}}>}
  */
 export async function getServices(params = {}) {
   const { data } = await apiClient.get('/services', { params });
+  return toPagedResult(data.data, 'layanan');
+}
+
+/** @returns {Promise<{id: string, name: string, code: string}[]>} Semua layanan, untuk pilihan di form dan filter */
+export async function getServiceOptions() {
+  const { data } = await apiClient.get('/services/options');
   return data.data;
 }
 

@@ -1,98 +1,71 @@
+/**
+ * @file features/admin/pages/AdminPanel.jsx
+ * @description Panel admin: statistik dan tab pengelolaan. Akses dibatasi di App.jsx
+ *   (route guard isAdmin) dan di backend (authorize('admin')).
+ */
+
 import React, { useState } from 'react';
 import { Helmet } from 'react-helmet';
-import { motion } from 'framer-motion';
-import { Users, UserCheck, GitPullRequest, Key, Download, Layers } from 'lucide-react';
-import { useAuth } from '@/store/AuthContext.jsx';
-import { ROLES } from '@/constants/index.js';
-import AdminStats from '@/features/admin/components/AdminStats.jsx';
-import UsersManagement from '@/features/admin/components/UsersManagement.jsx';
-import WaitingUsers from '@/features/admin/components/WaitingUsers.jsx';
-import UnitChangeRequests from '@/features/admin/components/UnitChangeRequests.jsx';
-import PasswordResetRequests from '@/features/admin/components/PasswordResetRequests.jsx';
-import DownloadLogs from '@/features/admin/components/DownloadLogs.jsx';
+import { Download, GitPullRequest, KeyRound, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import PageHeader from '@/components/common/PageHeader';
+import { cn } from '@/utils/cn';
+import AdminStats from '../components/AdminStats';
+import UsersManagement from '../components/UsersManagement';
+import WaitingUsers from '../components/WaitingUsers';
+import UnitChangeRequests from '../components/UnitChangeRequests';
+import PasswordResetRequests from '../components/PasswordResetRequests';
+import DownloadLogs from '../components/DownloadLogs';
 
-const AdminPanel = () => {
-  const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState('users');
+const TABS = [
+  { id: 'users', label: 'Pengguna', icon: Users, component: UsersManagement },
+  { id: 'registrations', label: 'Persetujuan Pendaftaran', icon: UserCheck, component: WaitingUsers },
+  { id: 'change-requests', label: 'Permintaan Perubahan', icon: GitPullRequest, component: UnitChangeRequests },
+  { id: 'password-resets', label: 'Reset Password', icon: KeyRound, component: PasswordResetRequests },
+  { id: 'download-logs', label: 'Log Unduhan', icon: Download, component: DownloadLogs },
+];
 
-  const TABS = [
-    { id: 'users', label: 'Manajemen User', icon: Users, component: UsersManagement },
-    { id: 'waiting', label: 'Persetujuan Pendaftaran', icon: UserCheck, component: WaitingUsers },
-    { id: 'unitChange', label: 'Permintaan Perubahan', icon: GitPullRequest, component: UnitChangeRequests },
-    { id: 'resetPassword', label: 'Permintaan Reset Password', icon: Key, component: PasswordResetRequests },
-    { id: 'logs', label: 'Log Download', icon: Download, component: DownloadLogs },
-  ];
-
-  if (user?.role !== ROLES.ADMIN) {
-    return (
-      <div className="text-center py-12">
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Akses Ditolak</h2>
-        <p className="text-gray-600">Anda tidak memiliki akses ke halaman admin.</p>
-      </div>
-    );
-  }
-
-  const ActiveComponent = TABS.find(t => t.id === activeTab)?.component;
+export default function AdminPanel() {
+  const [activeId, setActiveId] = useState(TABS[0].id);
+  const ActiveTab = TABS.find((tab) => tab.id === activeId).component;
 
   return (
     <>
-      <Helmet>
-        <title>Admin Panel | SAKTI Platform</title>
-        <meta name="description" content="Administrative dashboard for managing users, services, and download logs" />
-      </Helmet>
+      <Helmet><title>Admin Panel | SAKTI Platform</title></Helmet>
 
-      {/* HERO */}
-      <motion.div
-        className="relative overflow-hidden rounded-3xl p-8 sm:p-10 text-white shadow-lg mb-6"
-        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-r from-[#000476] to-indigo-800" />
-        <div className="absolute inset-0 bg-[radial-gradient(900px_circle_at_20%_-10%,rgba(255,255,255,0.15),transparent)]" />
-        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl sm:text-4xl font-bold mb-2 flex items-center gap-2">
-              <Layers className="w-7 h-7 text-white" /> Admin Panel
-            </h1>
-            <p className="text-blue-100 text-sm sm:text-base">
-              Kelola pengguna, persetujuan, dan aktivitas
-            </p>
-          </div>
-        </div>
-      </motion.div>
+      <PageHeader icon={ShieldCheck} title="Admin Panel" description="Kelola pengguna, persetujuan, dan aktivitas unduhan." />
 
-      {/* SEGMENTED TABS */}
-
-      {/* STATS + ACTIVE TAB */}
-      <div className="space-y-6 mt-6">
+      <div className="space-y-6">
         <AdminStats />
-              <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-        <div className="bg-gray-100 p-1 rounded-2xl overflow-x-auto flex items-center gap-1">
-          {TABS.map(tab => {
-            const ActiveIcon = tab.icon;
-            const isActive = activeTab === tab.id;
+
+        <div role="tablist" aria-label="Menu admin" className="flex gap-1 overflow-x-auto border-b border-gray-200">
+          {TABS.map(({ id, label, icon: Icon }) => {
+            const active = id === activeId;
             return (
               <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all flex-shrink-0 ${
-                  isActive
-                    ? 'bg-white text-[#000476] shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-white'
-                }`}
+                key={id}
+                type="button"
+                role="tab"
+                id={`tab-${id}`}
+                aria-selected={active}
+                aria-controls={`panel-${id}`}
+                onClick={() => setActiveId(id)}
+                className={cn(
+                  '-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  active ? 'border-primary text-primary' : 'border-transparent text-gray-600 hover:border-gray-300 hover:text-gray-900'
+                )}
               >
-                <ActiveIcon className="w-4 h-4" />
-                <span>{tab.label}</span>
+                <Icon className="size-4" aria-hidden="true" />
+                {label}
               </button>
             );
           })}
         </div>
-      </motion.div>
-        <motion.div key={activeTab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-          {ActiveComponent && <ActiveComponent />}
-        </motion.div>
+
+        <div role="tabpanel" id={`panel-${activeId}`} aria-labelledby={`tab-${activeId}`}>
+          <ActiveTab />
+        </div>
       </div>
     </>
   );
-};
-
-export default AdminPanel;
+}

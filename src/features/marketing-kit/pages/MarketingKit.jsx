@@ -1,464 +1,160 @@
-// features/marketing-kit/pages/MarketingKit.jsx
-import React, {
-  useState, useEffect, useMemo, useCallback,
-} from 'react';
-import { Helmet }    from 'react-helmet';
-import { motion }    from 'framer-motion';
-import {
-  Download, Search, Filter, Upload, Trash2, Layers,
-} from 'lucide-react';
+/**
+ * @file features/marketing-kit/pages/MarketingKit.jsx
+ * @description Daftar marketing kit berpaginasi dengan pencarian, filter, unggah,
+ *   ubah, hapus, dan unduh (dengan pencatatan tujuan penggunaan).
+ */
 
-import { Button }                              from '@/components/ui/button.jsx';
-import { Input }                               from '@/components/ui/input.jsx';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.jsx';
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table.jsx';
-import {
-  Dialog, DialogContent, DialogDescription,
-  DialogHeader, DialogTitle,
-} from '@/components/ui/dialog';
-import DownloadFormModal from '@/features/marketing-kit/components/DownloadFormModal.jsx';
-import UploadFile        from '@/features/admin/components/UploadFile.jsx';
-import EditFormModal      from '@/features/admin/components/EditFormModal.jsx';
-import { useToast }      from '@/components/ui/use-toast.js';
-import { useAuth }       from '@/store/AuthContext.jsx';
+import React, { useMemo, useState } from 'react';
+import { Helmet } from 'react-helmet';
+import { Download, FolderDown, Pencil, Trash2, Upload } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/components/ui/use-toast';
+import PageHeader from '@/components/common/PageHeader';
+import DataTable from '@/components/common/DataTable';
+import FilterBar from '@/components/common/FilterBar';
+import FilterSelect from '@/components/common/FilterSelect';
+import SearchInput from '@/components/common/SearchInput';
+import IconButton from '@/components/common/IconButton';
+import ConfirmDialog from '@/components/common/ConfirmDialog';
+import { useAuth } from '@/store/AuthContext';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { usePaginatedList } from '@/hooks/usePaginatedList';
 import { deleteMarketingKit, getMarketingKits } from '@/services/marketingKitService';
-import { getServices } from '@/services/servicesService';
-import { PAGINATION, UPLOAD } from '@/constants';
+import { FILE_TYPE_LABELS, UPLOAD } from '@/constants';
 import { canManageCatalog } from '@/utils/permissions';
+import { formatDate, EMPTY_VALUE } from '@/utils/format';
 import { getErrorMessage } from '@/utils/errors';
+import { useServiceOptions } from '../hooks/useServiceOptions';
+import ServiceChips from '../components/ServiceChips';
+import UploadKitDialog from '../components/UploadKitDialog';
+import EditKitDialog from '../components/EditKitDialog';
+import DownloadKitDialog from '../components/DownloadKitDialog';
+
+const FILE_TYPE_OPTIONS = UPLOAD.FILE_TYPES.map((type) => ({ value: type, label: FILE_TYPE_LABELS[type] }));
 
 function MarketingKit() {
-  const { user }  = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
+  const canWrite = canManageCatalog(user);
+  const serviceOptions = useServiceOptions();
 
-  // ── Role guards ──────────────────────────────────────────────────────────────
-  const canWrite  = canManageCatalog(user);   // admin, atau management di unit SBU/PPK
+  const [search, setSearch] = useState('');
+  const [fileType, setFileType] = useState('');
+  const [serviceId, setServiceId] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
 
-  // ── Data state ───────────────────────────────────────────────────────────────
-  const [kits,       setKits]       = useState([]);
-  const [services,   setServices]   = useState([]);
-  const [loading,    setLoading]    = useState(false);
+  const list = usePaginatedList(getMarketingKits, {
+    filters: { search: debouncedSearch.trim(), file_type: fileType, service: serviceId },
+    errorTitle: 'Gagal memuat marketing kit',
+  });
 
-  // ── Filter state ─────────────────────────────────────────────────────────────
-  const [inputSearch,       setInputSearch]       = useState('');
-  const [searchTerm,        setSearchTerm]        = useState('');
-  const [selectedFileType,  setSelectedFileType]  = useState('');
-  const [selectedService,   setSelectedService]   = useState('');
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [editingKit, setEditingKit] = useState(null);
+  const [downloadingKit, setDownloadingKit] = useState(null);
+  const [deletingKit, setDeletingKit] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
-  // ── Modal state ───────────────────────────────────────────────────────────────
-  const [showDownloadForm,  setShowDownloadForm]  = useState(false);
-  const [selectedFile,      setSelectedFile]      = useState(null);
-  const [dialogOpen,        setDialogOpen]        = useState(false);
-  const [showEditModal,     setShowEditModal]      = useState(false);
-  const [showDeleteModal,   setShowDeleteModal]   = useState(false);
-  const [deletingKit,       setDeletingKit]       = useState(null);
-  const [isDeleting,        setIsDeleting]        = useState(false);
-
-  // ── Debounce search ───────────────────────────────────────────────────────────
-  useEffect(() => {
-    const t = setTimeout(() => setSearchTerm(inputSearch), 300);
-    return () => clearTimeout(t);
-  }, [inputSearch]);
-
-  // ── Fetch marketing kits ──────────────────────────────────────────────────────
-  const fetchMarketingKits = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = {};
-      if (searchTerm) params.search = searchTerm;
-      if (selectedFileType) params.file_type = selectedFileType;
-      if (selectedService) params.service = selectedService;
-
-      setKits(await getMarketingKits(params));
-    } catch (err) {
-      toast({
-        title:       'Gagal memuat marketing kit',
-        description: getErrorMessage(err),
-        variant:     'destructive',
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [searchTerm, selectedFileType, selectedService, toast]);
-
-  useEffect(() => {
-    fetchMarketingKits();
-  }, [fetchMarketingKits]);
-
-  // ── Fetch services untuk dropdown filter (limit 100) ──────────────────────────
-  useEffect(() => {
-    const fetchServices = async () => {
-      try {
-        const result = await getServices({ limit: PAGINATION.MAX_LIMIT });
-        setServices(result.layanan);
-      } catch (err) {
-        toast({ title: 'Gagal memuat filter layanan', description: getErrorMessage(err), variant: 'destructive' });
-      }
-    };
-    fetchServices();
-  }, [toast]);
-
-  // ── Opsi filter tipe: tipe baku + tipe lama yang masih ada di data ────────────
-  const fileTypes = useMemo(
-    () => [...new Set([...UPLOAD.FILE_TYPES, ...kits.map((k) => k.file_type).filter(Boolean)])],
-    [kits]
+  const serviceFilterOptions = useMemo(
+    () => serviceOptions.map((service) => ({ value: service.id, label: service.code ? `${service.code} - ${service.name}` : service.name })),
+    [serviceOptions]
   );
+  const hasFilter = Boolean(search || fileType || serviceId);
+  const resetFilters = () => { setSearch(''); setFileType(''); setServiceId(''); };
 
-  // ── Handlers ──────────────────────────────────────────────────────────────────
-  const handleDownloadClick = (file) => {
-    setSelectedFile(file);
-    setShowDownloadForm(true);
-  };
-
-  const handleAskDelete = (kit) => {
-    setDeletingKit(kit);
-    setShowDeleteModal(true);
-  };
-
-  const handleDeleteKit = async () => {
-    if (!deletingKit) return;
-    setIsDeleting(true);
+  const handleDelete = async () => {
+    setDeleting(true);
     try {
       await deleteMarketingKit(deletingKit.id);
-      setKits((prev) => prev.filter((k) => k.id !== deletingKit.id));
-      setShowDeleteModal(false);
+      toast({ title: 'File dihapus', description: `${deletingKit.name} berhasil dihapus.` });
       setDeletingKit(null);
-      toast({
-        title:       'File Dihapus',
-        description: `${deletingKit.name} berhasil dihapus dari sistem.`,
-      });
+      list.reload();
     } catch (err) {
-      toast({
-        title:       'Gagal menghapus',
-        description: getErrorMessage(err),
-        variant:     'destructive',
-      });
+      toast({ title: 'Gagal menghapus', description: getErrorMessage(err), variant: 'destructive' });
     } finally {
-      setIsDeleting(false);
+      setDeleting(false);
     }
   };
 
-  const resetFilters = () => {
-    setInputSearch('');
-    setSearchTerm('');
-    setSelectedFileType('');
-    setSelectedService('');
-  };
+  const columns = [
+    { key: 'name', header: 'Nama File', className: 'min-w-[14rem]', cell: (kit) => <span className="font-medium text-gray-900">{kit.name}</span> },
+    { key: 'file_type', header: 'Tipe', cell: (kit) => (kit.file_type ? <Badge variant="muted">{FILE_TYPE_LABELS[kit.file_type] || kit.file_type}</Badge> : EMPTY_VALUE) },
+    { key: 'services', header: 'Layanan Terkait', className: 'min-w-[16rem]', cell: (kit) => <ServiceChips services={kit.services} /> },
+    { key: 'uploader', header: 'Diunggah Oleh', cell: (kit) => kit.uploader?.full_name || EMPTY_VALUE },
+    { key: 'created_at', header: 'Tanggal Unggah', className: 'whitespace-nowrap', cell: (kit) => formatDate(kit.created_at) },
+    {
+      key: 'actions',
+      header: <span className="sr-only">Aksi</span>,
+      className: 'w-px text-right',
+      cell: (kit) => (
+        <div className="flex justify-end gap-1">
+          <IconButton icon={Download} label={`Unduh ${kit.name}`} tone="primary" onClick={() => setDownloadingKit(kit)} />
+          {canWrite && <IconButton icon={Pencil} label={`Ubah ${kit.name}`} onClick={() => setEditingKit(kit)} />}
+          {canWrite && <IconButton icon={Trash2} label={`Hapus ${kit.name}`} tone="danger" onClick={() => setDeletingKit(kit)} />}
+        </div>
+      ),
+    },
+  ];
 
-  // ─── Render ───────────────────────────────────────────────────────────────────
   return (
     <>
-      <Helmet>
-        <title>Marketing Kit | SAKTI Platform</title>
-        <meta
-          name="description"
-          content="Download materi pemasaran, brosur, dan dokumentasi layanan."
-        />
-      </Helmet>
+      <Helmet><title>Marketing Kit | SAKTI Platform</title></Helmet>
 
-      {/* Hero */}
-      <motion.div
-        className="relative overflow-hidden rounded-3xl p-8 sm:p-10 text-white shadow-lg mb-6"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-r from-[#000476] to-indigo-800" />
-        <div className="absolute inset-0 bg-[radial-gradient(900px_circle_at_20%_-10%,rgba(255,255,255,0.15),transparent)]" />
-        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl sm:text-4xl font-bold mb-2 flex items-center gap-2">
-              <Layers className="w-7 h-7" /> Marketing Kit
-            </h1>
-            <p className="text-blue-100 text-sm sm:text-base">
-              Unduh materi pemasaran, brosur, dan dokumentasi layanan
-            </p>
-          </div>
-
-          {canWrite && (
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-              <button
-                onClick={() => setDialogOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-white
-                           px-4 py-2.5 text-sm font-medium text-[#000476]
-                           hover:bg-blue-50 transition-colors"
-              >
-                <Upload className="w-4 h-4" />
-                Upload File
-              </button>
-              <DialogContent className="sm:max-w-[625px]">
-                <DialogHeader>
-                  <DialogTitle className="flex items-center gap-2 text-[#000476]">
-                    <Upload className="w-5 h-5" />
-                    Upload File Marketing Kit
-                  </DialogTitle>
-                  <DialogDescription>
-                    Tambahkan file marketing baru ke dalam sistem.
-                  </DialogDescription>
-                </DialogHeader>
-                <UploadFile
-                  onUploadSuccess={() => {
-                    fetchMarketingKits();
-                    setDialogOpen(false);
-                  }}
-                />
-              </DialogContent>
-            </Dialog>
-          )}
-        </div>
-      </motion.div>
-
-      {/* Filters */}
-      <Card className="border-0 shadow-lg mb-4">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2">
-            <Filter className="w-5 h-5 text-[#000476]" />
-            Filter & Pencarian
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <Input
-              placeholder="Cari nama file, kode layanan, atau nama layanan…"
-              value={inputSearch}
-              onChange={(e) => setInputSearch(e.target.value)}
-              className="pl-10"
-            />
-          </div>
-          {/* Filter section - perbaikan */}
-          <div className="grid md:grid-cols-3 gap-4">
-            {/* Tipe File */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Tipe File</label>
-              <select
-                value={selectedFileType}
-                onChange={(e) => setSelectedFileType(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm"
-              >
-                <option value="">Semua Tipe File</option>
-                {fileTypes.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Layanan */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Layanan</label>
-              <select
-                value={selectedService}
-                onChange={(e) => setSelectedService(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm"
-              >
-                <option value="">Semua Layanan</option>
-                {services.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Reset Filter */}
-            <div className="flex items-end">
-              <Button variant="outline" onClick={resetFilters} className="w-full">
-                Reset Filter
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Status */}
-      <div className="flex items-center justify-between mb-3">
-        <p className="text-sm text-gray-600">
-          {loading ? 'Memuat data…' : `Menampilkan ${kits.length} file`}
-        </p>
-      </div>
-
-      {/* Table */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.1 }}
-      >
-        <Card className="border-0 shadow-lg">
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table className="min-w-full">
-                <TableHeader className="bg-gray-50 sticky top-0 z-10">
-                  <TableRow>
-                    <TableHead>Nama File</TableHead>
-                    <TableHead>Tipe</TableHead>
-                    <TableHead>Layanan Terkait</TableHead>
-                    <TableHead>Diupload Oleh</TableHead>
-                    <TableHead>Tanggal Upload</TableHead>
-                    <TableHead className="text-center">Aksi</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loading && Array.from({ length: 6 }).map((_, i) => (
-                    <TableRow key={`sk-${i}`} className="animate-pulse">
-                      {Array.from({ length: 6 }).map((__, j) => (
-                        <TableCell key={j}><div className="h-4 bg-gray-200 rounded" /></TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                  {!loading && kits.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8 text-gray-500">
-                        Tidak ada file marketing kit yang ditemukan.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  {!loading && kits.map((kit, idx) => (
-                    <motion.tr
-                      key={kit.id}
-                      initial={{ opacity: 0, x: -16 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.2, delay: idx * 0.02 }}
-                      className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}
-                    >
-                      <TableCell className="font-medium text-gray-900">
-                        {kit.name}
-                      </TableCell>
-                      <TableCell>
-                        <span className="px-2 py-0.5 rounded text-xs
-                                         bg-gray-100 text-gray-700 border">
-                          {kit.file_type || '-'}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {kit.services?.length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
-                            {kit.services.slice(0, 4).map((svc) => (
-                              <span
-                                key={svc.id}
-                                className="px-2 py-0.5 bg-blue-50 text-blue-700
-                                           rounded text-xs font-medium border border-blue-100"
-                              >
-                                {svc.code ? `${svc.code} - ` : ''}{svc.name}
-                              </span>
-                            ))}
-                            {kit.services.length > 4 && (
-                              <span className="px-2 py-0.5 bg-gray-200
-                                               text-gray-700 rounded text-xs">
-                                +{kit.services.length - 4}
-                              </span>
-                            )}
-                          </div>
-                        ) : '-'}
-                      </TableCell>
-                      <TableCell>
-                        {kit.uploader?.full_name || '-'}
-                      </TableCell>
-                      <TableCell className="text-gray-600 whitespace-nowrap">
-                        {kit.created_at
-                          ? new Date(kit.created_at).toLocaleDateString('id-ID')
-                          : '-'}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex justify-center items-center gap-2">
-                          {canWrite && (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setSelectedFile(kit);
-                                  setShowEditModal(true);
-                                }}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="text-red-700 border-red-300 hover:bg-red-50"
-                                onClick={() => handleAskDelete(kit)}
-                              >
-                                <Trash2 className="w-4 h-4 mr-1" /> Hapus
-                              </Button>
-                            </>
-                          )}
-                          <Button
-                            size="sm"
-                            className="bg-[#000476] hover:bg-indigo-900 text-white"
-                            onClick={() => handleDownloadClick(kit)}
-                            title={`Unduh ${kit.name}`}
-                          >
-                            <Download className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </motion.tr>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
-
-      {/* MODAL: Edit */}
-      <EditFormModal
-        open={showEditModal}
-        onOpenChange={setShowEditModal}
-        file={selectedFile}
-        services={services}
-        onUpdateSuccess={() => {
-          fetchMarketingKits();
-          setShowEditModal(false);
-        }}
+      <PageHeader
+        icon={FolderDown}
+        title="Marketing Kit"
+        description="Unduh materi pemasaran, brosur, dan dokumentasi layanan."
+        actions={canWrite && (
+          <Button variant="secondary" onClick={() => setUploadOpen(true)}>
+            <Upload className="mr-2 size-4" aria-hidden="true" />
+            Unggah File
+          </Button>
+        )}
       />
 
-      {/* MODAL: Download */}
-      {showDownloadForm && (
-        <DownloadFormModal
-          file={selectedFile}
-          onClose={() => {
-            setShowDownloadForm(false);
-            setSelectedFile(null);
-          }}
-        />
+      <DataTable
+        caption="Daftar marketing kit"
+        columns={columns}
+        rows={list.items}
+        loading={list.loading}
+        emptyMessage={hasFilter ? 'Tidak ada marketing kit yang cocok dengan filter.' : 'Belum ada marketing kit.'}
+        pagination={list.pagination}
+        onPageChange={list.setPage}
+        toolbar={(
+          <FilterBar
+            search={<SearchInput value={search} onChange={setSearch} placeholder="Cari nama file, nama, atau kode layanan…" />}
+            canReset={hasFilter}
+            onReset={resetFilters}
+          >
+            <FilterSelect label="Filter tipe file" allLabel="Semua Tipe" value={fileType} onChange={setFileType} options={FILE_TYPE_OPTIONS} />
+            <FilterSelect label="Filter layanan" allLabel="Semua Layanan" value={serviceId} onChange={setServiceId} options={serviceFilterOptions} />
+          </FilterBar>
+        )}
+      />
+
+      {canWrite && (
+        <>
+          <UploadKitDialog open={uploadOpen} onOpenChange={setUploadOpen} serviceOptions={serviceOptions} onUploaded={list.reload} />
+          <EditKitDialog
+            kit={editingKit}
+            onClose={() => setEditingKit(null)}
+            serviceOptions={serviceOptions}
+            onSaved={() => { setEditingKit(null); list.reload(); }}
+          />
+          <ConfirmDialog
+            open={Boolean(deletingKit)}
+            onOpenChange={(open) => !open && setDeletingKit(null)}
+            title="Hapus marketing kit?"
+            description={<>File <strong className="text-gray-900">{deletingKit?.name}</strong> akan dihapus permanen dari sistem dan penyimpanan file.</>}
+            confirmLabel="Hapus"
+            variant="destructive"
+            loading={deleting}
+            onConfirm={handleDelete}
+          />
+        </>
       )}
 
-      {/* MODAL: Konfirmasi Hapus */}
-      <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Hapus File Marketing Kit?</DialogTitle>
-            <DialogDescription>
-              Tindakan ini tidak bisa dibatalkan. File akan dihapus dari sistem
-              dan Cloudinary secara permanen.
-            </DialogDescription>
-          </DialogHeader>
-          <p className="text-sm text-gray-700 mt-2">
-            Anda akan menghapus{' '}
-            <span className="font-semibold text-gray-900">
-              {deletingKit?.name || '-'}
-            </span>
-            .
-          </p>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setShowDeleteModal(false)}
-              disabled={isDeleting}
-            >
-              Batal
-            </Button>
-            <Button
-              className="bg-red-600 hover:bg-red-700 text-white"
-              onClick={handleDeleteKit}
-              disabled={isDeleting}
-            >
-              {isDeleting ? 'Menghapus…' : 'Hapus'}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <DownloadKitDialog kit={downloadingKit} onClose={() => setDownloadingKit(null)} />
     </>
   );
 }

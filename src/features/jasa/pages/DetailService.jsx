@@ -1,21 +1,25 @@
-// features/jasa/pages/DetailService.jsx
+/**
+ * @file features/jasa/pages/DetailService.jsx
+ * @description Detail satu layanan: informasi dasar, portfolio, sektor, manfaat,
+ *   output, ruang lingkup, video, pelanggan, marketing kit, dan regulasi.
+ */
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet';
-import { motion } from 'framer-motion';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft, Download, Building, Youtube, Star, ScrollText,
   LayoutDashboard, AlertCircle, CheckCircle2, FileText, Video,
-  Globe, Info, Package, ChevronRight, Edit
+  Globe, Info, Package, ChevronRight, Pencil, Briefcase
 } from 'lucide-react';
 import { Button } from '@/components/ui/button.jsx';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.jsx';
-import DownloadFormModal from '@/features/marketing-kit/components/DownloadFormModal.jsx';
+import PageHeader from '@/components/common/PageHeader';
+import SectionCard from '@/components/common/SectionCard';
+import DownloadKitDialog from '@/features/marketing-kit/components/DownloadKitDialog';
+import { FILE_TYPE_LABELS } from '@/constants';
 import { getServiceById } from '@/services/servicesService';
 import { useAuth } from '@/store/AuthContext';
 import { canAccessMarketingKit, canManageCatalog } from '@/utils/permissions';
 import { getYoutubeEmbedUrl } from '@/utils/youtube';
-import { cn } from '@/utils/cn';
 import { getErrorMessage } from '@/utils/errors';
 
 // Komponen untuk memformat teks ruang lingkup
@@ -72,46 +76,11 @@ const StructuredContent = ({ text }) => {
   return <div className="space-y-3">{elements}</div>;
 };
 
-// Card standar
-const InfoCard = ({ icon, title, children, className }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 16 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.4 }}
-    className={cn("w-full", className)}
-  >
-    <Card className="border border-gray-200/70 shadow-sm hover:shadow-md rounded-2xl transition-all duration-300 h-full">
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-lg font-semibold text-[#000476]">
-          {icon}
-          <span>{title}</span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="pt-0">{children}</CardContent>
-    </Card>
-  </motion.div>
-);
-
-// Hero card hanya nama layanan
-const HeroCard = ({ name }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 16 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.45 }}
-    className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#000476] to-indigo-800 p-6 sm:p-8 text-white shadow-lg"
-  >
-    <div className="absolute inset-0 bg-[radial-gradient(800px_circle_at_20%_-10%,rgba(255,255,255,0.14),transparent)]" />
-    <div className="relative">
-      <h1 className="text-2xl sm:text-3xl font-bold leading-tight">{name}</h1>
-    </div>
-  </motion.div>
-);
-
 // Loading, Error, NotFound (sama)
 const LoadingSkeleton = () => (
-  <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
+  <div aria-busy="true" aria-label="Memuat detail layanan">
     <div className="animate-pulse space-y-6">
-      <div className="h-24 rounded-3xl bg-gradient-to-r from-indigo-100 to-blue-100" />
+      <div className="h-24 rounded-2xl bg-gray-200" />
       <div className="grid lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
           <div className="h-64 bg-gray-100 rounded-2xl" />
@@ -137,9 +106,7 @@ const ErrorState = ({ message }) => (
     <p className="text-sm text-gray-500 max-w-sm mb-6">{message || 'Terjadi kesalahan. Silakan coba lagi.'}</p>
     <div className="flex gap-3 flex-wrap justify-center">
       <Button variant="outline" onClick={() => window.location.reload()}>Coba Lagi</Button>
-      <Link to="/daftar-jasa">
-        <Button className="bg-[#000476] hover:bg-indigo-900 text-white">Kembali ke Daftar Jasa</Button>
-      </Link>
+      <Button asChild><Link to="/daftar-jasa">Kembali ke Daftar Layanan</Link></Button>
     </div>
   </div>
 );
@@ -148,9 +115,7 @@ const NotFoundState = () => (
   <div className="text-center py-16">
     <h2 className="text-2xl font-bold text-gray-900 mb-2">Layanan Tidak Ditemukan</h2>
     <p className="text-gray-600 mb-6">Periksa kembali tautan atau pilih layanan lain.</p>
-    <Link to="/daftar-jasa">
-      <Button className="bg-[#000476] hover:bg-indigo-900 text-white">Kembali ke Daftar Jasa</Button>
-    </Link>
+    <Button asChild><Link to="/daftar-jasa">Kembali ke Daftar Layanan</Link></Button>
   </div>
 );
 
@@ -162,13 +127,7 @@ export default function DetailService() {
   const [service, setService] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [showDownloadForm, setShowDownloadForm] = useState(false);
-  const [selectedFile, setSelectedFile] = useState(null);
-
-  const handleDownloadClick = (file) => {
-    setSelectedFile(file);
-    setShowDownloadForm(true);
-  };
+  const [downloadingKit, setDownloadingKit] = useState(null);
 
   useEffect(() => {
     if (!id) return;
@@ -246,39 +205,35 @@ export default function DetailService() {
         <title>{service.name} | SAKTI Platform</title>
         <meta name="description" content={`Detail layanan ${service.name}`} />
       </Helmet>
-      <div className="bg-gray-50 min-h-screen">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
-          <motion.div initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25 }}>
-            <div className="flex justify-between items-center mb-3">
-              <Link to="/daftar-jasa">
-                <Button variant="outline" className="shadow-sm">
-                  <ArrowLeft className="w-4 h-4 mr-2" /> Kembali ke Daftar Jasa
-                </Button>
-              </Link>
-              {canEdit && (
-                <Button asChild className="bg-[#000476] hover:bg-indigo-900 text-white shadow-sm">
-                  <Link to={`/edit-jasa/${id}`}><Edit className="w-4 h-4 mr-2" /> Edit Layanan</Link>
-                </Button>
-              )}
-            </div>
-          </motion.div>
+      <div>
+        <div>
+          <Link to="/daftar-jasa" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-primary">
+            <ArrowLeft className="size-4" aria-hidden="true" /> Kembali ke Daftar Layanan
+          </Link>
 
-          <div className="mt-6">
-            <HeroCard name={service.name} />
-          </div>
+          <PageHeader
+            icon={Briefcase}
+            title={service.name}
+            description={[service.code, service.portfolio?.name].filter(Boolean).join(' · ')}
+            actions={canEdit && (
+              <Button asChild variant="secondary">
+                <Link to={`/edit-jasa/${id}`}><Pencil className="mr-2 size-4" aria-hidden="true" /> Ubah Layanan</Link>
+              </Button>
+            )}
+          />
 
-          <div className="mt-6 grid lg:grid-cols-3 gap-6 lg:gap-8">
+          <div className="grid gap-6 lg:grid-cols-3 lg:gap-8">
             {/* Kolom utama (2/3) */}
             <div className="lg:col-span-2 space-y-6">
               {/* INFORMASI DASAR (tanpa portfolio dan sektor) */}
-              <InfoCard icon={<Info className="w-5 h-5 text-indigo-600" />} title="Informasi Dasar">
+              <SectionCard icon={<Info />} title="Informasi Dasar">
                 <div className="space-y-3">
                   <div className="grid grid-cols-[120px,1fr] items-start">
                     <span className="font-medium text-gray-500">Unit Pemilik:</span>
                     <span className="text-gray-800">{service.sbu_owner?.name || '-'}</span>
                   </div>
                   <div className="grid grid-cols-[120px,1fr] items-start">
-                    <span className="font-medium text-gray-500">Group Layanan:</span>
+                    <span className="font-medium text-gray-500">Kelompok Layanan:</span>
                     <span className="text-gray-800">{service.group || '-'}</span>
                   </div>
                   <div className="grid grid-cols-[120px,1fr] items-start">
@@ -290,10 +245,10 @@ export default function DetailService() {
                     <span className="text-gray-700">{service.overview || '-'}</span>
                   </div>
                 </div>
-              </InfoCard>
+              </SectionCard>
 
               {/* PORTFOLIO & SUB PORTFOLIO - Card terpisah */}
-              <InfoCard icon={<Package className="w-5 h-5 text-indigo-600" />} title="Portfolio & Sub Portfolio">
+              <SectionCard icon={<Package />} title="Portfolio & Sub Portfolio">
                 <div className="border rounded-xl overflow-hidden">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50">
@@ -316,10 +271,10 @@ export default function DetailService() {
                     </tbody>
                   </table>
                 </div>
-              </InfoCard>
+              </SectionCard>
 
               {/* SEKTOR & SUB SEKTOR - Card terpisah */}
-              <InfoCard icon={<Globe className="w-5 h-5 text-indigo-600" />} title="Sektor & Sub Sektor">
+              <SectionCard icon={<Globe />} title="Sektor & Sub Sektor">
                 {service.sectors?.length > 0 || service.sub_sectors?.length > 0 ? (
                   <div className="border rounded-xl overflow-hidden">
                     <table className="w-full text-sm">
@@ -368,9 +323,9 @@ export default function DetailService() {
                 ) : (
                   <p className="text-gray-500 text-sm italic">Tidak ada sektor/sub sektor yang tercatat</p>
                 )}
-              </InfoCard>
+              </SectionCard>
 
-              <InfoCard icon={<Star className="w-5 h-5 text-amber-500" />} title="Manfaat Layanan">
+              <SectionCard icon={<Star />} title="Manfaat Layanan">
                 {benefitList.length > 0 ? (
                   <div className="space-y-2">
                     {benefitList.map((item, i) => (
@@ -383,9 +338,9 @@ export default function DetailService() {
                 ) : (
                   <p className="text-gray-500 text-sm italic">Tidak ada manfaat yang tercatat</p>
                 )}
-              </InfoCard>
+              </SectionCard>
 
-              <InfoCard icon={<FileText className="w-5 h-5 text-indigo-600" />} title="Output Layanan">
+              <SectionCard icon={<FileText />} title="Output Layanan">
                 {outputList.length > 0 ? (
                   <div className="space-y-2">
                     {outputList.map((item, i) => (
@@ -400,20 +355,20 @@ export default function DetailService() {
                 ) : (
                   <p className="text-gray-500 text-sm italic">Tidak ada output yang tercatat</p>
                 )}
-              </InfoCard>
+              </SectionCard>
 
-              <InfoCard icon={<LayoutDashboard className="w-5 h-5 text-indigo-600" />} title="Ruang Lingkup">
+              <SectionCard icon={<LayoutDashboard />} title="Ruang Lingkup">
                 {service.scope ? (
                   <StructuredContent text={service.scope} />
                 ) : (
                   <p className="text-gray-500 text-sm italic">Tidak ada ruang lingkup yang tercatat</p>
                 )}
-              </InfoCard>
+              </SectionCard>
             </div>
 
             {/* Sidebar kanan */}
             <aside className="space-y-6 lg:sticky lg:top-6 self-start">
-              <InfoCard icon={<Video className="w-5 h-5 text-red-600" />} title="Video Pengantar">
+              <SectionCard icon={<Video />} title="Video Pengantar">
                 {service.intro_video_url ? (
                   embedUrl ? (
                     <div className="aspect-video rounded-xl overflow-hidden shadow-md">
@@ -435,9 +390,9 @@ export default function DetailService() {
                 ) : (
                   <p className="text-gray-500 text-sm italic">Tidak ada video pengantar</p>
                 )}
-              </InfoCard>
+              </SectionCard>
 
-              <InfoCard icon={<Building className="w-5 h-5 text-green-600" />} title="Pelanggan Jasa">
+              <SectionCard icon={<Building />} title="Pelanggan Jasa">
                 {service.revenues?.length > 0 ? (
                   <div className="overflow-hidden rounded-xl border border-gray-200">
                     <table className="w-full text-sm">
@@ -460,20 +415,20 @@ export default function DetailService() {
                 ) : (
                   <p className="text-gray-500 text-sm italic">Belum ada pelanggan yang tercatat</p>
                 )}
-              </InfoCard>
+              </SectionCard>
 
-              <InfoCard icon={<Download className="w-5 h-5 text-indigo-600" />} title="Marketing Kit">
+              <SectionCard icon={<Download />} title="Marketing Kit">
                 {service.marketing_kits?.length > 0 ? (
                   <div className="space-y-2">
                     {service.marketing_kits.map(file => (
                       <div key={file.id} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-100 bg-white hover:shadow-sm transition-all">
                         <div className="min-w-0 flex-1">
                           <p className="font-medium text-gray-800 truncate text-sm">{file.name}</p>
-                          <p className="text-xs text-gray-400">{file.file_type}</p>
+                          <p className="text-xs text-gray-500">{FILE_TYPE_LABELS[file.file_type] || file.file_type}</p>
                         </div>
                         {canDownloadKit && (
-                          <Button size="sm" onClick={() => handleDownloadClick(file)} aria-label={`Unduh ${file.name}`} className="bg-[#000476] hover:bg-indigo-900 text-white rounded-full px-3">
-                            <Download className="w-4 h-4" />
+                          <Button size="icon" onClick={() => setDownloadingKit(file)} aria-label={`Unduh ${file.name}`} title={`Unduh ${file.name}`} className="size-8">
+                            <Download className="size-4" aria-hidden="true" />
                           </Button>
                         )}
                       </div>
@@ -482,13 +437,13 @@ export default function DetailService() {
                 ) : (
                   <p className="text-gray-500 text-sm italic">Belum ada marketing kit yang tersedia</p>
                 )}
-              </InfoCard>
+              </SectionCard>
             </aside>
           </div>
 
           {/* CARD REGULASI TERKAIT DI PALING BAWAH */}
           <div className="mt-6">
-            <InfoCard icon={<ScrollText className="w-5 h-5 text-indigo-600" />} title="Regulasi Terkait">
+            <SectionCard icon={<ScrollText />} title="Regulasi Terkait">
               {service.regulation_ref ? (
                 <blockquote className="border-l-4 border-indigo-300 pl-4 py-1 text-gray-700 text-sm italic">
                   {service.regulation_ref}
@@ -496,17 +451,12 @@ export default function DetailService() {
               ) : (
                 <p className="text-gray-500 text-sm italic">Tidak ada regulasi terkait yang tercatat</p>
               )}
-            </InfoCard>
+            </SectionCard>
           </div>
         </div>
       </div>
 
-      {showDownloadForm && (
-        <DownloadFormModal
-          file={selectedFile}
-          onClose={() => { setShowDownloadForm(false); setSelectedFile(null); }}
-        />
-      )}
+      {canDownloadKit && <DownloadKitDialog kit={downloadingKit} onClose={() => setDownloadingKit(null)} />}
     </>
   );
 }

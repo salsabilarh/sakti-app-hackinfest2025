@@ -4,25 +4,12 @@
  */
 
 import apiClient from './apiClient';
+import { toPagedResult } from './pagination';
 
-/**
- * Menyeragamkan objek pagination backend ({ total, halaman, limit, total_halaman })
- * ke bentuk yang dipakai komponen.
- * @returns {{ page: number, limit: number, total: number, totalPages: number }}
- */
-function toPagination(raw = {}) {
-  return {
-    page: raw.halaman ?? 1,
-    limit: raw.limit ?? 0,
-    total: raw.total ?? 0,
-    totalPages: Math.max(raw.total_halaman ?? 1, 1),
-  };
-}
-
-/** Mengambil list berpaginasi: { [listKey]: [], pagination } */
+/** Mengambil list berpaginasi dan menyeragamkannya menjadi { items, pagination }. */
 async function getPaginatedList(url, listKey, params) {
   const { data } = await apiClient.get(url, { params });
-  return { [listKey]: data.data[listKey], pagination: toPagination(data.data.pagination) };
+  return toPagedResult(data.data, listKey);
 }
 
 const WAITING_USER_ACTIONS = ['approve', 'reject'];
@@ -35,7 +22,7 @@ export async function getDashboardStats() {
 
 // ─── Manajemen user ──────────────────────────────────────────────────────────
 
-/** @returns {Promise<{users: object[], pagination: {page, limit, total, totalPages}}>} */
+/** @returns {Promise<{items: object[], pagination: {page, limit, total, totalPages}}>} */
 export function getUsers(params = {}) {
   return getPaginatedList('/admin/users', 'users', params);
 }
@@ -64,7 +51,7 @@ export async function getTemporaryPassword(userId) {
 
 // ─── Verifikasi pendaftaran ──────────────────────────────────────────────────
 
-/** @returns {Promise<{users: object[], pagination: {page, limit, total, totalPages}}>} */
+/** @returns {Promise<{items: object[], pagination: {page, limit, total, totalPages}}>} */
 export function getWaitingUsers(params = {}) {
   return getPaginatedList('/admin/waiting-users', 'users', params);
 }
@@ -78,7 +65,7 @@ export async function processWaitingUser(userId, action) {
 
 // ─── Permintaan perubahan role/unit ──────────────────────────────────────────
 
-/** @returns {Promise<{requests: object[], pagination: {page, limit, total, totalPages}}>} */
+/** @returns {Promise<{items: object[], pagination: {page, limit, total, totalPages}}>} */
 export function getChangeRequests(params = {}) {
   return getPaginatedList('/admin/change-requests', 'requests', params);
 }
@@ -95,7 +82,7 @@ export async function processChangeRequest(requestId, action, adminNotes) {
 
 // ─── Reset password ──────────────────────────────────────────────────────────
 
-/** @returns {Promise<{requests: object[], pagination: {page, limit, total, totalPages}}>} */
+/** @returns {Promise<{items: object[], pagination: {page, limit, total, totalPages}}>} */
 export function getPasswordResetRequests(params = {}) {
   return getPaginatedList('/admin/password-reset-requests', 'requests', params);
 }
@@ -108,7 +95,7 @@ export async function resetUserPassword(requestId) {
 
 // ─── Audit ───────────────────────────────────────────────────────────────────
 
-/** @returns {Promise<{logs: object[], pagination: {page, limit, total, totalPages}}>} */
+/** @returns {Promise<{items: object[], pagination: {page, limit, total, totalPages}}>} */
 export function getDownloadLogs(params = {}) {
   return getPaginatedList('/admin/download-logs', 'logs', params);
 }

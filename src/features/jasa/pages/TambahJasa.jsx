@@ -29,10 +29,10 @@ export default function TambahJasa() {
       <Helmet><title>Tambah Layanan | SAKTI Platform</title></Helmet>
       <ServiceForm
         mode="create"
-        title="Tambah Layanan Baru"
+        title="Tambah Layanan"
         initialValues={EMPTY_SERVICE_FORM}
         backTo="/daftar-jasa"
-        backLabel="Kembali ke Daftar"
+        backLabel="Kembali ke Daftar Layanan"
         submitLabel="Simpan Layanan"
         canCreateMasterData={canManageCatalog(user)}
         onSubmit={handleSubmit}

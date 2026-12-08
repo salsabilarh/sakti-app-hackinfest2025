@@ -1,0 +1,106 @@
+/**
+ * features/marketing-kit/components/DownloadKitDialog.jsx
+ * Formulir tujuan penggunaan sebelum mengunduh. Backend mencatat tujuan ke log
+ * download lalu mengembalikan signed URL berumur pendek.
+ */
+
+import React, { useEffect, useState } from 'react';
+import { Download, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
+import { useToast } from '@/components/ui/use-toast';
+import { useAuth } from '@/store/AuthContext';
+import { requestDownloadUrl } from '@/services/marketingKitService';
+import { HTTP } from '@/constants';
+import { getErrorMessage } from '@/utils/errors';
+
+const PURPOSE_MIN_LENGTH = 5;
+const PURPOSE_MAX_LENGTH = 255;
+
+const STATUS_MESSAGES = {
+  [HTTP.UNAUTHORIZED]: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+  [HTTP.FORBIDDEN]: 'Anda tidak memiliki akses untuk mengunduh file ini.',
+  [HTTP.NOT_FOUND]: 'File tidak ditemukan atau sudah dihapus.',
+  [HTTP.TOO_MANY_REQUESTS]: 'Terlalu banyak permintaan. Coba lagi dalam beberapa menit.',
+};
+
+/**
+ * @param {object} props
+ * @param {object|null} props.kit - kit yang diunduh; dialog terbuka bila tidak null
+ * @param {() => void} props.onClose
+ */
+export default function DownloadKitDialog({ kit, onClose }) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [purpose, setPurpose] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => { setPurpose(''); setError(''); }, [kit]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = purpose.trim();
+    if (trimmed.length < PURPOSE_MIN_LENGTH) {
+      setError(`Tujuan penggunaan minimal ${PURPOSE_MIN_LENGTH} karakter.`);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const downloadUrl = await requestDownloadUrl(kit.id, trimmed);
+      // Signed URL hanya berlaku 60 detik, jadi langsung dibuka agar browser mengunduh
+      window.location.assign(downloadUrl);
+      toast({ title: 'Unduhan dimulai', description: `"${kit.name}" sedang diunduh.` });
+      onClose();
+    } catch (err) {
+      const message = STATUS_MESSAGES[err.response?.status] || getErrorMessage(err, 'Gagal memproses unduhan.');
+      setError(message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={Boolean(kit)} onOpenChange={(open) => !open && !submitting && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Unduh File</DialogTitle>
+          <DialogDescription className="truncate" title={kit?.name}>{kit?.name}</DialogDescription>
+        </DialogHeader>
+
+        <form id="download-kit-form" onSubmit={handleSubmit} className="space-y-4">
+          <div className="rounded-lg bg-gray-50 px-3 py-2 text-sm">
+            <span className="text-gray-500">Diunduh oleh </span>
+            <span className="font-medium text-gray-900">{user?.full_name}</span>
+            <span className="text-gray-500"> ({user?.email})</span>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="purpose">Tujuan Penggunaan</Label>
+            <Input
+              id="purpose" value={purpose} autoFocus maxLength={PURPOSE_MAX_LENGTH}
+              onChange={(e) => { setPurpose(e.target.value); setError(''); }}
+              placeholder="Contoh: presentasi ke klien, proposal penawaran"
+              aria-invalid={error ? true : undefined} aria-describedby="purpose-message"
+            />
+            <p id="purpose-message" className={error ? 'text-xs text-red-600' : 'text-xs text-gray-500'}>
+              {error || `Tercatat di log unduhan. ${purpose.length}/${PURPOSE_MAX_LENGTH} karakter.`}
+            </p>
+          </div>
+        </form>
+
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button variant="outline" onClick={onClose} disabled={submitting}>Batal</Button>
+          <Button type="submit" form="download-kit-form" disabled={submitting || !purpose.trim()}>
+            {submitting ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : <Download className="mr-2 size-4" aria-hidden="true" />}
+            {submitting ? 'Memproses…' : 'Unduh'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

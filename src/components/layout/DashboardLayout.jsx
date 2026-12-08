@@ -1,25 +1,23 @@
 /**
  * @file components/layout/DashboardLayout.jsx
- * @description Layout wrapper untuk semua halaman yang membutuhkan
- *   sidebar + header. Mengelola state buka/tutup sidebar di mobile.
+ * @description Kerangka halaman setelah login: sidebar, header mobile, dan area konten.
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import Sidebar from './Sidebar';
-import Header  from './Header';
+import Header from './Header';
 
 function DashboardLayout({ children }) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-
-  const toggleMobile = () => setIsMobileOpen((prev) => !prev);
+  const openMobile = useCallback(() => setIsMobileOpen(true), []);
+  const closeMobile = useCallback(() => setIsMobileOpen(false), []);
 
   return (
-    <div className="flex min-h-screen">
-      <Sidebar isMobileOpen={isMobileOpen} onToggleMobile={toggleMobile} />
-
-      <div className="flex flex-col flex-1 lg:ml-64">
-        <Header onToggleMobile={toggleMobile} />
-        <main className="flex-1 overflow-auto bg-gray-50 p-5">
+    <div className="min-h-screen bg-gray-50">
+      <Sidebar isMobileOpen={isMobileOpen} onCloseMobile={closeMobile} />
+      <div className="flex min-h-screen flex-col lg:pl-64">
+        <Header onOpenMobile={openMobile} />
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>
