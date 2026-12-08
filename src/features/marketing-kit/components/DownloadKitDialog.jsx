@@ -70,15 +70,15 @@ export default function DownloadKitDialog({ kit, onClose }) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Unduh File</DialogTitle>
-          <DialogDescription className="truncate" title={kit?.name}>{kit?.name}</DialogDescription>
+          <DialogDescription className="[overflow-wrap:anywhere]">{kit?.name}</DialogDescription>
         </DialogHeader>
 
         <form id="download-kit-form" onSubmit={handleSubmit} className="space-y-4">
-          <div className="rounded-lg bg-gray-50 px-3 py-2 text-sm">
-            <span className="text-gray-500">Diunduh oleh </span>
-            <span className="font-medium text-gray-900">{user?.full_name}</span>
-            <span className="text-gray-500"> ({user?.email})</span>
-          </div>
+          <dl className="rounded-lg bg-gray-50 px-3 py-2 text-sm">
+            <dt className="text-xs text-gray-500">Diunduh oleh</dt>
+            <dd className="font-medium text-gray-900 [overflow-wrap:anywhere]">{user?.full_name}</dd>
+            <dd className="text-gray-600 [overflow-wrap:anywhere]">{user?.email}</dd>
+          </dl>
           <div className="space-y-2">
             <Label htmlFor="purpose">Tujuan Penggunaan</Label>
             <Input

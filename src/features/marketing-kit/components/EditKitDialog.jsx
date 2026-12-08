@@ -74,7 +74,7 @@ export default function EditKitDialog({ kit, onClose, serviceOptions, onSaved })
 
   return (
     <Dialog open={Boolean(kit)} onOpenChange={(open) => !open && !submitting && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Ubah Marketing Kit</DialogTitle>
           <DialogDescription>Perbarui informasi atau unggah versi file yang baru.</DialogDescription>

@@ -96,7 +96,7 @@ export default function UploadKitDialog({ open, onOpenChange, serviceOptions, on
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Unggah Marketing Kit</DialogTitle>
           <DialogDescription>Tambahkan materi pemasaran dan hubungkan dengan layanan terkait.</DialogDescription>

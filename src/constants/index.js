@@ -128,4 +128,16 @@ export const BOTPRESS = Object.freeze({
   // Harus sama dengan embeddedChatId di CONFIG_URL. Widget tampil selama elemen
   // dengan id ini ada di halaman, dan dilepas otomatis saat elemennya hilang.
   HOST_ID:    'bp-embedded-webchat',
+  // Tampilan khas SAKTI yang menimpa tema dari CONFIG_URL (bot dan perilakunya tetap
+  // dari Botpress Studio). Hanya berisi properti tampilan.
+  STYLE: Object.freeze({
+    color:           '#000476',
+    variant:         'solid',
+    headerVariant:   'solid',
+    themeMode:       'dark',
+    fontFamily:      'inter',
+    radius:          4,
+    feedbackEnabled: false,
+    footer:          '',
+  }),
 });

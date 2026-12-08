@@ -82,7 +82,7 @@ const LoadingSkeleton = () => (
     <div className="animate-pulse space-y-6">
       <div className="h-24 rounded-2xl bg-gray-200" />
       <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           <div className="h-64 bg-gray-100 rounded-2xl" />
           <div className="h-48 bg-gray-100 rounded-2xl" />
           <div className="h-40 bg-gray-100 rounded-2xl" />
@@ -224,35 +224,30 @@ export default function DetailService() {
 
           <div className="grid gap-6 lg:grid-cols-3 lg:gap-8">
             {/* Kolom utama (2/3) */}
-            <div className="lg:col-span-2 space-y-6">
+            <div className="min-w-0 space-y-6 lg:col-span-2">
               {/* INFORMASI DASAR (tanpa portfolio dan sektor) */}
               <SectionCard icon={<Info />} title="Informasi Dasar">
-                <div className="space-y-3">
-                  <div className="grid grid-cols-[120px,1fr] items-start">
-                    <span className="font-medium text-gray-500">Unit Pemilik:</span>
-                    <span className="text-gray-800">{service.sbu_owner?.name || '-'}</span>
-                  </div>
-                  <div className="grid grid-cols-[120px,1fr] items-start">
-                    <span className="font-medium text-gray-500">Kelompok Layanan:</span>
-                    <span className="text-gray-800">{service.group || '-'}</span>
-                  </div>
-                  <div className="grid grid-cols-[120px,1fr] items-start">
-                    <span className="font-medium text-gray-500">Kode Layanan:</span>
-                    <span className="font-mono text-gray-800">{service.code || '-'}</span>
-                  </div>
-                  <div className="grid grid-cols-[120px,1fr] items-start">
-                    <span className="font-medium text-gray-500">Deskripsi:</span>
-                    <span className="text-gray-700">{service.overview || '-'}</span>
-                  </div>
-                </div>
+                <dl className="divide-y divide-gray-100 text-sm">
+                  {[
+                    { label: 'Unit Pemilik', value: service.sbu_owner?.name },
+                    { label: 'Kelompok Layanan', value: service.group },
+                    { label: 'Kode Layanan', value: service.code, mono: true },
+                    { label: 'Deskripsi', value: service.overview, multiline: true },
+                  ].map(({ label, value, mono, multiline }) => (
+                    <div key={label} className="grid gap-1 py-2.5 first:pt-0 last:pb-0 sm:grid-cols-[10rem,1fr] sm:gap-4">
+                      <dt className="font-medium text-gray-500">{label}</dt>
+                      <dd className={`text-gray-800 ${mono ? 'font-mono' : ''} ${multiline ? 'whitespace-pre-line' : ''}`}>{value || '-'}</dd>
+                    </div>
+                  ))}
+                </dl>
               </SectionCard>
 
               {/* PORTFOLIO & SUB PORTFOLIO - Card terpisah */}
               <SectionCard icon={<Package />} title="Portfolio & Sub Portfolio">
-                <div className="border rounded-xl overflow-hidden">
+                <div className="overflow-x-auto rounded-xl border">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50">
-                      <tr className="text-left text-gray-600 text-xs uppercase tracking-wide">
+                      <tr className="text-left font-semibold text-gray-700">
                         <th className="py-2 px-4">Portfolio</th>
                         <th className="py-2 px-4">Sub Portfolio</th>
                        </tr>
@@ -276,10 +271,10 @@ export default function DetailService() {
               {/* SEKTOR & SUB SEKTOR - Card terpisah */}
               <SectionCard icon={<Globe />} title="Sektor & Sub Sektor">
                 {service.sectors?.length > 0 || service.sub_sectors?.length > 0 ? (
-                  <div className="border rounded-xl overflow-hidden">
+                  <div className="overflow-x-auto rounded-xl border">
                     <table className="w-full text-sm">
                       <thead className="bg-gray-50">
-                        <tr className="text-left text-gray-600 text-xs uppercase tracking-wide">
+                        <tr className="text-left font-semibold text-gray-700">
                           <th className="py-2 px-4">Sektor</th>
                           <th className="py-2 px-4">Sub Sektor</th>
                         </tr>
@@ -367,7 +362,7 @@ export default function DetailService() {
             </div>
 
             {/* Sidebar kanan */}
-            <aside className="space-y-6 lg:sticky lg:top-6 self-start">
+            <aside className="min-w-0 space-y-6 self-start lg:sticky lg:top-6">
               <SectionCard icon={<Video />} title="Video Pengantar">
                 {service.intro_video_url ? (
                   embedUrl ? (
@@ -394,10 +389,10 @@ export default function DetailService() {
 
               <SectionCard icon={<Building />} title="Pelanggan Jasa">
                 {service.revenues?.length > 0 ? (
-                  <div className="overflow-hidden rounded-xl border border-gray-200">
+                  <div className="overflow-x-auto rounded-xl border border-gray-200">
                     <table className="w-full text-sm">
                       <thead className="bg-gray-50">
-                        <tr className="text-left text-gray-600 text-xs uppercase tracking-wide">
+                        <tr className="text-left font-semibold text-gray-700">
                           <th className="py-2.5 px-4">Unit</th>
                           <th className="py-2.5 px-4">Pelanggan</th>
                         </tr>

@@ -15,7 +15,7 @@ import { cn } from '@/utils/cn';
  */
 export default function SectionCard({ icon, title, className, children }) {
   return (
-    <Card className={cn('h-full border-gray-200 shadow-sm', className)}>
+    <Card className={cn('border-gray-200 shadow-sm', className)}>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base font-semibold text-gray-900">
           {icon && <span className="text-primary [&>svg]:size-5" aria-hidden="true">{icon}</span>}

@@ -43,7 +43,7 @@ export default function ServiceMultiSelect({ id, value, onChange, options }) {
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            className="w-full justify-between font-normal text-gray-700"
+            className="w-full min-w-0 justify-between font-normal text-gray-700"
           >
             {value.length > 0 ? `${value.length} layanan dipilih` : 'Pilih layanan terkait'}
             <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" aria-hidden="true" />
@@ -79,14 +79,14 @@ export default function ServiceMultiSelect({ id, value, onChange, options }) {
       </Popover>
 
       {value.length > 0 && (
-        <ul className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto" aria-label="Layanan terpilih">
+        <ul className="flex max-h-40 min-w-0 flex-wrap gap-1.5 overflow-y-auto overflow-x-hidden" aria-label="Layanan terpilih">
           {value.map((service) => (
-            <li key={service.id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-blue-50 py-1 pl-2.5 pr-1 text-xs font-medium text-blue-700">
-              <span className="truncate" title={serviceLabel(service)}>{serviceLabel(service)}</span>
+            <li key={service.id} className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-blue-50 py-1 pl-2.5 pr-1 text-xs font-medium text-blue-700">
+              <span className="min-w-0 truncate" title={serviceLabel(service)}>{serviceLabel(service)}</span>
               <button
                 type="button"
                 onClick={() => toggle(service)}
-                className="rounded-full p-0.5 text-blue-500 hover:bg-blue-100 hover:text-blue-800"
+                className="shrink-0 rounded-full p-0.5 text-blue-500 hover:bg-blue-100 hover:text-blue-800"
                 aria-label={`Hapus ${service.name}`}
               >
                 <X className="size-3.5" />
